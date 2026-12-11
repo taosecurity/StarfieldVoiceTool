@@ -1,5 +1,5 @@
 <Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://microsoft.com"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="StarfieldVT.App"
              xmlns:local="using:StarfieldVT">
     <Application.Styles>
