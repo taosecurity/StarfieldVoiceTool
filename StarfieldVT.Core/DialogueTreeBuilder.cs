@@ -28,6 +28,14 @@ namespace StarfieldVT.Core
         public List<Master> BuildTree(string dataFolderPath, string gameFingerprint, bool includeAllModVoices,
             IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken)
         {
+            if (ModOrganizerProfile.TryResolve(dataFolderPath) is { } mo2)
+            {
+                progress.Report(new EsmLoadingProgress { Message = "Linking Mod Organizer 2 virtual Data folder..." });
+                var mergedDir = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
+                dataFolderPath = mo2.MaterializeMergedDataFolder(mergedDir);
+                Environment.SetEnvironmentVariable("LocalAppData", Directory.GetParent(Path.GetDirectoryName(mo2.PluginsTxtPath)!)!.FullName);
+            }
+
             var stopwatch = Stopwatch.StartNew();
 
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
