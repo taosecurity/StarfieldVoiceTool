@@ -21,7 +21,7 @@ public static class GameFingerprint
 
     public static string Compute(string dataFolderPath, string pluginsTxtPath, bool includeAllModVoices = false)
     {
-        if (ModOrganizerProfile.TryResolve(dataFolderPath) is { } mo2)
+        if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
         {
             var sbMo2 = new StringBuilder();
             sbMo2.AppendLine("mo2").AppendLine(Path.GetFullPath(mo2.ProfileDir).ToLowerInvariant());
