@@ -28,12 +28,26 @@ namespace StarfieldVT.Core
         public List<Master> BuildTree(string dataFolderPath, string gameFingerprint, bool includeAllModVoices,
             IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken)
         {
+            string? mo2PluginsTxtPath = null;
+            if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
+            {
+                progress.Report(new EsmLoadingProgress { Message = "Linking Mod Organizer 2 virtual Data folder..." });
+                var mergedDir = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
+                dataFolderPath = mo2.MaterializeMergedDataFolder(mergedDir);
+                var fakeLocalAppData = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_localappdata");
+                var fakeStarfieldDir = Path.Combine(fakeLocalAppData, "Starfield");
+                Directory.CreateDirectory(fakeStarfieldDir);
+                if (File.Exists(mo2.PluginsTxtPath))
+                    File.Copy(mo2.PluginsTxtPath, Path.Combine(fakeStarfieldDir, "Plugins.txt"), overwrite: true);
+                mo2PluginsTxtPath = mo2.PluginsTxtPath;
+            }
+
             var stopwatch = Stopwatch.StartNew();
 
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 EnsureLinuxPluginsFile(dataFolderPath);
 
-            using var env = BuildEnvironment(dataFolderPath);
+            using var env = BuildEnvironment(dataFolderPath, mo2PluginsTxtPath);
 
             progress.Report(new EsmLoadingProgress { Message = "Reading voice archives..." });
             var wemMap = new VoiceArchiveManager(dataFolderPath, includeAllModVoices).BuildWemMap();
@@ -127,13 +141,22 @@ namespace StarfieldVT.Core
         /// a Plugins.txt, the other plugins in the Data folder are added after the game's built-in ones, as
         /// the Linux Plugins.txt fallback does.
         /// </summary>
-        private static IGameEnvironment<IStarfieldMod, IStarfieldModGetter> BuildEnvironment(string dataFolderPath)
+        private static IGameEnvironment<IStarfieldMod, IStarfieldModGetter> BuildEnvironment(string dataFolderPath, string? mo2PluginsTxtPath = null)
         {
             var noPluginsTxt = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && !File.Exists(GameFingerprint.PluginsTxtPath);
-            var enabled = LoadOrder.GetLoadOrderListings(GameRelease.Starfield, dataFolderPath, throwOnMissingMods: false)
-                .Where(listing => listing.Enabled)
-                .Select(listing => listing.ModKey.FileName.String)
-                .ToList();
+            var officialMasters = new[] { "Starfield.esm", "Constellation.esm", "OldMars.esm", "BlueprintShips-Starfield.esm", "ShatteredSpace.esm", "SFBGS003.esm", "SFBGS004.esm", "SFBGS006.esm", "SFBGS007.esm", "SFBGS008.esm", "sfbgs00d.esm", "SFBGS047.esm", "SFBGS050.esm" };
+            var enabled = (mo2PluginsTxtPath != null && File.Exists(mo2PluginsTxtPath))
+                ? officialMasters.Concat(
+                    File.ReadAllLines(mo2PluginsTxtPath)
+                        .Select(l => l.Trim())
+                        .Where(l => l.StartsWith('*') && VoicePaths.IsPluginName(l[1..]))
+                        .Select(l => l[1..]))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
+                    .ToList()
+                : LoadOrder.GetLoadOrderListings(GameRelease.Starfield, dataFolderPath, throwOnMissingMods: false)
+                    .Where(listing => listing.Enabled)
+                    .Select(listing => listing.ModKey.FileName.String)
+                    .ToList();
             Log.Information("Load order has {Count} enabled plugins", enabled.Count);
 
             var unreadable = new List<string>();
