@@ -29,7 +29,7 @@ namespace StarfieldVT.Core
             IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken)
         {
             string? mo2PluginsTxtPath = null;
-            if (ModOrganizerProfile.TryResolve(dataFolderPath) is { } mo2)
+            if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
             {
                 progress.Report(new EsmLoadingProgress { Message = "Linking Mod Organizer 2 virtual Data folder..." });
                 var mergedDir = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
@@ -144,11 +144,14 @@ namespace StarfieldVT.Core
         private static IGameEnvironment<IStarfieldMod, IStarfieldModGetter> BuildEnvironment(string dataFolderPath, string? mo2PluginsTxtPath = null)
         {
             var noPluginsTxt = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && !File.Exists(GameFingerprint.PluginsTxtPath);
+            var officialMasters = new[] { "Starfield.esm", "Constellation.esm", "OldMars.esm", "BlueprintShips-Starfield.esm", "ShatteredSpace.esm", "SFBGS003.esm", "SFBGS004.esm", "SFBGS006.esm", "SFBGS007.esm", "SFBGS008.esm", "sfbgs00d.esm", "SFBGS047.esm", "SFBGS050.esm" };
             var enabled = (mo2PluginsTxtPath != null && File.Exists(mo2PluginsTxtPath))
-                ? File.ReadAllLines(mo2PluginsTxtPath)
-                    .Select(l => l.Trim())
-                    .Where(l => l.StartsWith('*') && VoicePaths.IsPluginName(l[1..]))
-                    .Select(l => l[1..])
+                ? officialMasters.Concat(
+                    File.ReadAllLines(mo2PluginsTxtPath)
+                        .Select(l => l.Trim())
+                        .Where(l => l.StartsWith('*') && VoicePaths.IsPluginName(l[1..]))
+                        .Select(l => l[1..]))
+                    .Distinct(StringComparer.OrdinalIgnoreCase)
                     .ToList()
                 : LoadOrder.GetLoadOrderListings(GameRelease.Starfield, dataFolderPath, throwOnMissingMods: false)
                     .Where(listing => listing.Enabled)
