@@ -1,4 +1,4 @@
-<Application xmlns="https://github.com"
+<Application xmlns="https://github.com/avaloniaui"
              xmlns:x="http://microsoft.com"
              x:Class="StarfieldVT.App"
              xmlns:local="using:StarfieldVT">
