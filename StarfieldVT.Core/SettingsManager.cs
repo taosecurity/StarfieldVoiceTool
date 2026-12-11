@@ -19,7 +19,14 @@ public class AppSettings
     /// Also read mod voices from archives without " - Voices" in the name, and loose files. On by
     /// default since 0.8.0: many mods (Astrid, for one) pack their voices in a " - Main" archive.
     /// </summary>
-    public bool IncludeAllModVoices { get; set; } = true;
+    public string UiTheme
+    {
+        get => _settings.UiTheme ?? "ModernDark";
+        set { _settings.UiTheme = value; Save(); }
+    }
+
+    public string? UiTheme { get; set; }
+        public bool IncludeAllModVoices { get; set; } = true;
 
     /// <summary>Width in pixels of the plugin list on the left, as the user last left it; null = default.</summary>
     public double? PluginListWidth { get; set; }
@@ -85,6 +92,12 @@ public class SettingsManager
             _settings.StarfieldDataPath = value;
             Save();
         }
+    }
+
+    public string UiTheme
+    {
+        get => _settings.UiTheme ?? "ModernDark";
+        set { _settings.UiTheme = value; Save(); }
     }
 
     public bool IncludeAllModVoices

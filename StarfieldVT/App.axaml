@@ -1,9 +1,67 @@
-<Application xmlns="https://github.com/avaloniaui"
-             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+<Application xmlns="https://github.com"
+             xmlns:x="http://microsoft.com"
              x:Class="StarfieldVT.App"
              xmlns:local="using:StarfieldVT">
     <Application.Styles>
-        <FluentTheme />
+        <FluentTheme>
+            <FluentTheme.Palettes>
+                <ColorPaletteResources x:Key="Dark"
+                                       Accent="#FF38BDF8"
+                                       RegionColor="#FF141922"
+                                       AltHigh="#FF1E2532"
+                                       AltLow="#FF10141C"
+                                       AltMedium="#FF1A202C"
+                                       AltMediumHigh="#FF232B3A"
+                                       AltMediumLow="#FF161B25"
+                                       BaseHigh="#FFF1F5F9"
+                                       BaseLow="#FF2D3748"
+                                       BaseMedium="#FF94A3B8"
+                                       BaseMediumHigh="#FFCBD5E1"
+                                       BaseMediumLow="#FF64748B"
+                                       ChromeAltLow="#FFCBD5E1"
+                                       ChromeBlackHigh="#FF000000"
+                                       ChromeBlackLow="#FF1E2532"
+                                       ChromeBlackMedium="#FF141922"
+                                       ChromeBlackMediumLow="#FF1A202C"
+                                       ChromeDisabledHigh="#FF334155"
+                                       ChromeDisabledLow="#FF64748B"
+                                       ChromeGray="#FF475569"
+                                       ChromeHigh="#FF334155"
+                                       ChromeLow="#FF181E29"
+                                       ChromeMedium="#FF1E2532"
+                                       ChromeMediumLow="#FF252E3E"
+                                       ChromeWhite="#FFFFFFFF"
+                                       ListLow="#FF1E293B"
+                                       ListMedium="#FF283548" />
+                <ColorPaletteResources x:Key="Light"
+                                       Accent="#FF0284C7"
+                                       RegionColor="#FFF8FAFC"
+                                       AltHigh="#FFFFFFFF"
+                                       AltLow="#FFF1F5F9"
+                                       AltMedium="#FFF8FAFC"
+                                       AltMediumHigh="#FFE2E8F0"
+                                       AltMediumLow="#FFF1F5F9"
+                                       BaseHigh="#FF0F172A"
+                                       BaseLow="#FFCBD5E1"
+                                       BaseMedium="#FF475569"
+                                       BaseMediumHigh="#FF334155"
+                                       BaseMediumLow="#FF64748B"
+                                       ListLow="#FFE0F2FE"
+                                       ListMedium="#FFBAE6FD" />
+            </FluentTheme.Palettes>
+        </FluentTheme>
         <StyleInclude Source="avares://Avalonia.Controls.DataGrid/Themes/Fluent.xaml"/>
+        <Style Selector="Button">
+            <Setter Property="CornerRadius" Value="6" />
+            <Setter Property="Padding" Value="12,6" />
+        </Style>
+        <Style Selector="TextBox">
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="TabItem">
+            <Setter Property="FontSize" Value="15" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Padding" Value="14,8" />
+        </Style>
     </Application.Styles>
 </Application>

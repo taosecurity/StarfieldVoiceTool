@@ -63,6 +63,7 @@ namespace StarfieldVT
             InitializeComponent();
             DataContext = _mainWindowModel;
             IncludeAllModVoicesMenuItem.IsChecked = SettingsManager.Instance.IncludeAllModVoices;
+            UpdateThemeMenuChecks(SettingsManager.Instance.UiTheme);
             _mainWindowModel.PropertyChanged += (_, e) =>
             {
                 if (e.PropertyName == nameof(MainWindowModel.SearchBarText)) ShowVoiceTypeFilterInTable();
@@ -373,6 +374,24 @@ namespace StarfieldVT
                 ProgressText.Text = $"Couldn't open a browser. Report problems at {AboutInfo.IssuesUrl}";
             }
         }
+
+        private void UpdateThemeMenuChecks(string theme)
+        {
+            ThemeModernDarkMenuItem.IsChecked = theme == "ModernDark";
+            ThemeModernLightMenuItem.IsChecked = theme == "ModernLight";
+            ThemeClassicMenuItem.IsChecked = theme == "Classic";
+        }
+
+        private void SetTheme(string theme)
+        {
+            SettingsManager.Instance.UiTheme = theme;
+            App.ApplyTheme(theme);
+            UpdateThemeMenuChecks(theme);
+        }
+
+        private void ThemeModernDark_Click(object? sender, RoutedEventArgs e) => SetTheme("ModernDark");
+        private void ThemeModernLight_Click(object? sender, RoutedEventArgs e) => SetTheme("ModernLight");
+        private void ThemeClassic_Click(object? sender, RoutedEventArgs e) => SetTheme("Classic");
 
         private async void About_Click(object sender, RoutedEventArgs e)
         {

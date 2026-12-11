@@ -26,6 +26,12 @@
                           ToggleType="CheckBox"
                           Click="IncludeAllModVoices_Click"
                           ToolTip.Tip="Also finds mod voices packed in archives without &quot; - Voices&quot; in the name (e.g. &quot;MyMod - Main.ba2&quot;) and loose .wem files in Data\Sound\Voice. Loading takes longer." />
+                <Separator />
+                <MenuItem Header="Theme">
+                    <MenuItem Name="ThemeModernDarkMenuItem" Header="Modern Dark (Starfield)" ToggleType="Radio" GroupName="UiTheme" Click="ThemeModernDark_Click" />
+                    <MenuItem Name="ThemeModernLightMenuItem" Header="Modern Light" ToggleType="Radio" GroupName="UiTheme" Click="ThemeModernLight_Click" />
+                    <MenuItem Name="ThemeClassicMenuItem" Header="Classic (System Default)" ToggleType="Radio" GroupName="UiTheme" Click="ThemeClassic_Click" />
+                </MenuItem>
             </MenuItem>
             <MenuItem Header="_Help">
                 <MenuItem Header="Open Log Folder" Click="OpenLogFolder_Click" />
