@@ -109,13 +109,31 @@ public class VoiceArchiveManager
 
         foreach (var archive in GetVoiceArchives())
         {
+            var nameNoExt = archive.NameWithoutExtension.ToString();
+            if (nameNoExt.Contains(" - Textures", StringComparison.OrdinalIgnoreCase) ||
+                nameNoExt.Contains(" - Meshes", StringComparison.OrdinalIgnoreCase) ||
+                nameNoExt.Contains(" - Materials", StringComparison.OrdinalIgnoreCase) ||
+                nameNoExt.Contains(" - Terrain", StringComparison.OrdinalIgnoreCase) ||
+                nameNoExt.Contains(" - LOD", StringComparison.OrdinalIgnoreCase))
+                continue;
+
             Log.Information("Reading voice archive {Archive}", archive.Name);
-            // other archives also hold sound effects; only sound/voice files are dialogue
-            yield return Archive.CreateReader(GameRelease.Starfield, archive).Files
-                .Where(file => _includeAllModVoices
-                    ? VoicePaths.IsVoiceFilePath(file.Path)
-                    : file.Path.EndsWith(".wem", StringComparison.OrdinalIgnoreCase))
-                .ToList();
+            List<IArchiveFile> files;
+            try
+            {
+                // other archives also hold sound effects; only sound/voice files are dialogue
+                files = Archive.CreateReader(GameRelease.Starfield, archive).Files
+                    .Where(file => _includeAllModVoices
+                        ? VoicePaths.IsVoiceFilePath(file.Path)
+                        : file.Path.EndsWith(".wem", StringComparison.OrdinalIgnoreCase))
+                    .ToList();
+            }
+            catch (Exception ex)
+            {
+                Log.Warning(ex, "Skipping unreadable archive {Archive}", archive.Name);
+                continue;
+            }
+            yield return files;
         }
     }
 

@@ -23,8 +23,20 @@ namespace StarfieldVT
             AvaloniaXamlLoader.Load(this);
         }
 
+        public static void ApplyTheme(string theme)
+        {
+            if (Current == null) return;
+            Current.RequestedThemeVariant = theme switch
+            {
+                "ModernLight" => Avalonia.Styling.ThemeVariant.Light,
+                "Classic" => Avalonia.Styling.ThemeVariant.Default,
+                _ => Avalonia.Styling.ThemeVariant.Dark,
+            };
+        }
+
         public override void OnFrameworkInitializationCompleted()
         {
+            ApplyTheme(StarfieldVT.Core.SettingsManager.Instance.UiTheme);
             var args = (ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Args ?? Array.Empty<string>();
             var options = StartupOptions.Parse(args);
 

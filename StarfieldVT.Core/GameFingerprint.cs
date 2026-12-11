@@ -21,6 +21,26 @@ public static class GameFingerprint
 
     public static string Compute(string dataFolderPath, string pluginsTxtPath, bool includeAllModVoices = false)
     {
+        if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
+        {
+            var sbMo2 = new StringBuilder();
+            sbMo2.AppendLine("mo2").AppendLine(Path.GetFullPath(mo2.ProfileDir).ToLowerInvariant());
+            if (File.Exists(mo2.ModListTxtPath)) sbMo2.AppendLine(File.ReadAllText(mo2.ModListTxtPath));
+            if (File.Exists(mo2.PluginsTxtPath)) sbMo2.AppendLine(File.ReadAllText(mo2.PluginsTxtPath));
+            foreach (var folder in mo2.OrderedDataFolders)
+            {
+                if (!Directory.Exists(folder)) continue;
+                foreach (var info in Directory.EnumerateFiles(folder)
+                    .Where(f => Extensions.Any(ext => f.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                    .Select(f => new FileInfo(f)).OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase))
+                {
+                    sbMo2.Append(info.Name.ToLowerInvariant()).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).AppendLine();
+                }
+            }
+            sbMo2.AppendLine(includeAllModVoices ? "all-voices" : "en-voices");
+            return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sbMo2.ToString())));
+        }
+
         var sb = new StringBuilder();
         sb.AppendLine(Path.GetFullPath(dataFolderPath).ToLowerInvariant());
 
