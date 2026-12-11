@@ -223,6 +223,9 @@ namespace StarfieldVT.Core
             // Detect typical UTF-8 bytes decoded as Windows-1252 / Latin-1 (e.g. wÃ¼rde -> würde, schÃ¶n -> schön)
             if (text.IndexOfAny(['Ã', 'Å', 'Ä', 'Â', 'Ð', 'Ñ', 'Ø', 'Ù']) < 0)
                 return text;
+            // Skip if text already contains native non-Win1252 characters (e.g. valid Cyrillic, Polish, CJK)
+            if (text.Any(c => c > 0xFF && Win1252.GetBytes(new[] { c })[0] == (byte)'?'))
+                return text;
             try
             {
                 var bytes = Win1252.GetBytes(text);
