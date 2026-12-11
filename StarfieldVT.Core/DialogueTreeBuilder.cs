@@ -33,7 +33,12 @@ namespace StarfieldVT.Core
                 progress.Report(new EsmLoadingProgress { Message = "Linking Mod Organizer 2 virtual Data folder..." });
                 var mergedDir = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
                 dataFolderPath = mo2.MaterializeMergedDataFolder(mergedDir);
-                Environment.SetEnvironmentVariable("LocalAppData", Directory.GetParent(Path.GetDirectoryName(mo2.PluginsTxtPath)!)!.FullName);
+                var fakeLocalAppData = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_localappdata");
+                var fakeStarfieldDir = Path.Combine(fakeLocalAppData, "Starfield");
+                Directory.CreateDirectory(fakeStarfieldDir);
+                if (File.Exists(mo2.PluginsTxtPath))
+                    File.Copy(mo2.PluginsTxtPath, Path.Combine(fakeStarfieldDir, "Plugins.txt"), overwrite: true);
+                Environment.SetEnvironmentVariable("LocalAppData", fakeLocalAppData);
             }
 
             var stopwatch = Stopwatch.StartNew();
