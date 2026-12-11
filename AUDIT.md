@@ -1,5 +1,13 @@
 # StarfieldVoiceTool: audits
 
+## Release review of 0.11.0 (2026-12-10)
+
+- Code review (`/code-review high`) and security review (`/security-review`) of v0.10.1..498d4d0, run as headless sessions, four rounds.
+- Round 1 found 6 nits and no blocking problem; the fixes were the window's startup log using the same three-part version, PRIVACY.md naming Steam library folders on Windows, and AUDIT.md no longer pointing at private notes.
+- Rounds 2 to 4 found only nits and two older issues outside this change (a bad `--log` path ends in a .NET error, and an option value may start with a single dash); each round's docs-only fixes (the Xbox lookup in PRIVACY.md, the README exit-code wording, the log line wording) were reviewed by the next round. Round 4 was clean for blocking problems.
+- Security review: no findings in any round.
+- Kept as leftovers: the version line also shows on the console, `--help` and `--version` treat a bad option differently, and `--version` ignores the other options.
+
 ## Release review of 0.10.1 (2026-11-27)
 
 Backfilled on 2026-12-04; the review itself ran on the date in the heading.
