@@ -216,6 +216,24 @@ namespace StarfieldVT.Core
             }
         }
 
+                private static readonly System.Text.Encoding Win1252 = System.Text.CodePagesEncodingProvider.Instance.GetEncoding(1252) ?? System.Text.Encoding.Latin1;
+
+        private static string FixMojibake(string text)
+        {
+            // Detect typical UTF-8 bytes decoded as Windows-1252 / Latin-1 (e.g. wÃ¼rde -> würde, schÃ¶n -> schön)
+            if (text.IndexOfAny(['Ã', 'Å', 'Ä', 'Â', 'Ð', 'Ñ', 'Ø', 'Ù']) < 0)
+                return text;
+            try
+            {
+                var bytes = Win1252.GetBytes(text);
+                var decoded = System.Text.Encoding.UTF8.GetString(bytes);
+                if (!decoded.Contains('\uFFFD') && decoded != text)
+                    return decoded;
+            }
+            catch { }
+            return text;
+        }
+
         private void ProcessResponse(IDialogResponseGetter innerResp, IModListingGetter<IStarfieldModGetter> esm,
             Dictionary<string, List<VoiceLine>> linesByVoiceType, Dictionary<WemKey, List<WemFileReference>> wemMap)
         {
@@ -228,10 +246,15 @@ namespace StarfieldVT.Core
                 return;
             }
 
-            if (!innerResp.Text.TryLookup(Language.English, out var innerRespText) || innerRespText == null)
+            if ((!innerResp.Text.TryLookup(Language.English, out var innerRespText) || string.IsNullOrEmpty(innerRespText)))
+            {
+                innerRespText = innerResp.Text.String;
+            }
+            if (string.IsNullOrEmpty(innerRespText))
             {
                 return;
             }
+            innerRespText = FixMojibake(innerRespText);
 
             foreach (var wemFile in wemFileRefs)
             {
