@@ -50,7 +50,7 @@ namespace StarfieldVT
             Log.Logger = config.CreateLogger();
 
             Log.Information("Starfield Voice Tool {Version} starting on {OS} ({Arch})",
-                typeof(App).Assembly.GetName().Version,
+                StarfieldVT.Core.AboutInfo.Version(typeof(App).Assembly),
                 System.Runtime.InteropServices.RuntimeInformation.OSDescription,
                 System.Runtime.InteropServices.RuntimeInformation.ProcessArchitecture);
             Log.Information("Log level {Level}, log file {LogFile}",

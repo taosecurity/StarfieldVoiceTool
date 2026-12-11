@@ -19,7 +19,7 @@ starfieldvt-export 0.11.0
 
 - New `--version` option on `starfieldvt-export`. The version line that used to show only with `--verbose` now shows at the normal log level and is written first, and it uses the same version number as the window's **About** box.
 - The README's list of `list.csv` columns for sounds is split into short paragraphs, and the 0.10.1 notes now use US spelling.
-- PRIVACY.md's "What it reads" now lists how the game's Data folder is found: the Windows registry on Windows and Steam's library folders on Linux.
+- PRIVACY.md's "What it reads" now lists how the game's Data folder is found: the Windows registry and Steam's library folders on Windows, and Steam's library folders on Linux.
 - Because the version changed, the voice line cache rebuilds once on first start.
 
 ## 0.10.1 (2026-11-27)
