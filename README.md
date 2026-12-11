@@ -84,7 +84,13 @@ An export into a folder that already has a `list.csv` from an earlier export of 
 
 The columns of `list.csv` (UTF-8, so Excel shows accented names correctly):
 
-* Sounds: **File** (the path below the export folder), **ID**, **Name**, **Group**, **Wwise Group**, **Folder**, **Events**, **Bank**, **Source** and **Replaces**. **Group** is the group the sound is listed under on the left of the tab: the Wwise group (such as `WPN`) for a base game sound, and **Mod: <archive>** (such as `Mod: ShatteredSpace - Main01.ba2`) for a sound from a DLC, Creation or mod archive, so the rows split the same way `--group` does (a Group value works as a `--group` value). **Wwise Group** is always the sound's first Wwise folder (such as `WPN`), as in the tab's Group column; with **Keep game folders**, the file goes under that folder (a sound that no bank names goes to `Unnamed\`). The other columns are as on the Sound Effects tab. Several events or replaced archives are joined with `; `.
+* Sounds: **File** (the path below the export folder), **ID**, **Name**, **Group**, **Wwise Group**, **Folder**, **Events**, **Bank**, **Source** and **Replaces**.
+
+  **Group** is the group the sound is listed under on the left of the tab: the Wwise group (such as `WPN`) for a base game sound, and **Mod: <archive>** (such as `Mod: ShatteredSpace - Main01.ba2`) for a sound from a DLC, Creation or mod archive, so the rows split the same way `--group` does (a Group value works as a `--group` value).
+
+  **Wwise Group** is always the sound's first Wwise folder (such as `WPN`), as in the tab's Group column; with **Keep game folders**, the file goes under that folder (a sound that no bank names goes to `Unnamed\`).
+
+  The other columns are as on the Sound Effects tab. Several events or replaced archives are joined with `; `.
 * Voice lines: **File**, **Plugin**, **Voice Type**, **Game File** (the voice file's path in the game) and **Dialogue**.
 
 A cell that starts with `=`, `+`, `-` or `@` (for example the dialogue "- Wait, don't go!") gets an apostrophe in front, so that Excel shows it as text instead of running it as a formula. A cell that already starts with an apostrophe gets a second one, so the tool reads the list back exactly. The **File** column never needs one, so it always matches the file on disk.
@@ -112,6 +118,7 @@ The command (`sounds` or `voices`) comes first. The options:
 | `--game <folder>` | The game's `Data` folder. Without it, the tool uses the path the window saved, then looks for a Steam or Xbox install. |
 | `--verbose`, `-v` | Logs one line for every file. |
 | `--log <file>` | Writes the log to `<file>` instead of the daily file. |
+| `--version` | Prints the version, for example `starfieldvt-export 0.11.0`, and stops. The log's first line names the version too. |
 | `--help`, `-h` | Shows the help. |
 
 A value can also follow an `=`, as in `--group=WPN`. An unknown group, plugin or voice type stops the command with the names that do exist; for a voice type, it also names the plugins that have it.
@@ -138,7 +145,7 @@ The exit codes, for scripts:
 
 | Code | Meaning |
 |---|---|
-| 0 | Every file was written or kept, or `--list` or `--help` finished. |
+| 0 | Every file was written or kept, `--list`, `--help` or `--version` finished. |
 | 1 | Some files failed; the rest were written. The log names each failure. |
 | 2 | The command line was wrong, or a group, plugin or voice type doesn't exist. |
 | 3 | The game's `Data` folder wasn't found. Use `--game`. |

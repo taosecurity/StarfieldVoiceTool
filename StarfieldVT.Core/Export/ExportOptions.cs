@@ -71,6 +71,8 @@ public sealed class ExportOptions
 
     public bool Help { get; private set; }
 
+    public bool ShowVersion { get; private set; }
+
     public List<string> Errors { get; } = [];
 
     /// <summary>2 when the command line had a problem, otherwise 0.</summary>
@@ -97,6 +99,7 @@ public sealed class ExportOptions
           --game <folder>       The Starfield Data folder (default: the path the window saved, then the Steam lookup).
           --verbose, -v         Log every file (Debug level).
           --log <file>          Write the log to this file instead of the logs folder.
+          --version             Print the version and stop.
           --help, -h            Show this help.
 
         Exit codes: 0 all written, 1 some failed, 2 bad options, 3 game Data folder not found,
@@ -185,6 +188,9 @@ public sealed class ExportOptions
                 case "-v":
                     Flag(() => o.Verbose = true);
                     break;
+                case "--version":
+                    Flag(() => o.ShowVersion = true);
+                    break;
                 case "--help":
                 case "-h":
                 case "/?":
@@ -198,7 +204,7 @@ public sealed class ExportOptions
             }
         }
 
-        if (o.Help) return o;
+        if (o.Help || o.ShowVersion) return o;
 
         if (o.Kind == null)
         {

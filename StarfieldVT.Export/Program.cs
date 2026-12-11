@@ -30,6 +30,12 @@ public static class Program
             return ExportOptions.ExitOk;
         }
 
+        if (options.ShowVersion && options.Errors.Count == 0)
+        {
+            Console.WriteLine($"starfieldvt-export {AboutInfo.Version(typeof(Program).Assembly)}");
+            return ExportOptions.ExitOk;
+        }
+
         if (options.Errors.Count > 0)
         {
             foreach (var error in options.Errors) Console.Error.WriteLine($"starfieldvt-export: {error}");
@@ -112,8 +118,8 @@ public static class Program
         }
 
         Log.Logger = config.CreateLogger();
-        Log.Debug("starfieldvt-export {Version} on {OS} ({Arch})",
-            typeof(Program).Assembly.GetName().Version, RuntimeInformation.OSDescription, RuntimeInformation.ProcessArchitecture);
+        Log.Information("starfieldvt-export {Version} on {OS} ({Arch})",
+            AboutInfo.Version(typeof(Program).Assembly), RuntimeInformation.OSDescription, RuntimeInformation.ProcessArchitecture);
         Log.Debug("Log level {Level}, log file {LogFile}",
             options.Verbose ? "Debug (--verbose)" : "Information",
             logFile ?? Path.Combine(AppDataFolder.GetLogDir(), "starfieldvt-export<date>.log"));

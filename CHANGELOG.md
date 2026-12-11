@@ -2,11 +2,31 @@
 
 All versions of Starfield Voice Tool, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.11.0 (2026-12-10)
+
+### What's new
+
+`starfieldvt-export` now says which version it is, so a bug report can name the build. Run `starfieldvt-export --version` to print it, and every run's log now starts with a line that names the version, the operating system and the processor type.
+
+### Example
+
+```
+> starfieldvt-export --version
+starfieldvt-export 0.11.0
+```
+
+### Changes
+
+- New `--version` option on `starfieldvt-export`. The version line that used to show only with `--verbose` now shows at the normal log level and is written first, and it uses the same version number as the window's **About** box.
+- The README's list of `list.csv` columns for sounds is split into short paragraphs, and the 0.10.1 notes now use US spelling.
+- PRIVACY.md's "What it reads" now lists how the game's Data folder is found: the Windows registry on Windows and Steam's library folders on Linux.
+- Because the version changed, the voice line cache rebuilds once on first start.
+
 ## 0.10.1 (2026-11-27)
 
 ### What's new
 
-This is a fix release for four problems found in a review of 0.10.0. On Linux, the temporary folder is now private to your account. In the window, a saved game path that ends in a backslash no longer makes playback and exports read the voice archives again for every line. Cancelling a rebuild can no longer leave dialogue search empty after a restart. And if the window starts while another window or a `starfieldvt-export` run is using the search index, it now says so instead of failing.
+This is a fix release for four problems found in a review of 0.10.0. On Linux, the temporary folder is now private to your account. In the window, a saved game path that ends in a backslash no longer makes playback and exports read the voice archives again for every line. Canceling a rebuild can no longer leave dialogue search empty after a restart. And if the window starts while another window or a `starfieldvt-export` run is using the search index, it now says so instead of failing.
 
 ### Example
 

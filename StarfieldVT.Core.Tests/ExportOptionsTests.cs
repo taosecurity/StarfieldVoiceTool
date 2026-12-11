@@ -157,10 +157,27 @@ public class ExportOptionsTests
     }
 
     [Fact]
+    public void VersionNeedsNothingElse()
+    {
+        var o = Parse("--version");
+        Assert.True(o.ShowVersion);
+        Assert.False(o.Help);
+        Assert.Empty(o.Errors);
+        Assert.Equal(0, o.ExitCode);
+    }
+
+    [Fact]
+    public void VersionWithAValueIsAnError()
+    {
+        var o = Parse("--version=1");
+        Assert.Equal(2, o.ExitCode);
+    }
+
+    [Fact]
     public void UsageNamesEveryOption()
     {
         foreach (var option in new[] { "--out", "--group", "--plugin", "--voice-type", "--search", "--flat", "--no-csv",
-                     "--list", "--game", "--verbose", "--log", "--help", "130" })
+                     "--list", "--game", "--verbose", "--log", "--version", "--help", "130" })
         {
             Assert.Contains(option, ExportOptions.Usage);
         }
