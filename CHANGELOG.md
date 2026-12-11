@@ -6,7 +6,7 @@ All versions of Starfield Voice Tool, newest first. Each version's section is al
 
 ### What's new
 
-`starfieldvt-export` now says which version it is, so a bug report can name the build. Run `starfieldvt-export --version` to print it, and every run's log now starts with a line that names the version, the operating system and the processor type.
+`starfieldvt-export` now says which version it is, so a bug report can name the build. Run `starfieldvt-export --version` to print it, and each run's log now starts with a line that names the version, the operating system and the processor type.
 
 ### Example
 

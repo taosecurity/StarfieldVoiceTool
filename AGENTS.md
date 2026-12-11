@@ -130,7 +130,7 @@ Window exit codes: 0 when the window is closed normally. An unexpected error clo
 
 Log: `%LOCALAPPDATA%\StarfieldVT\logs\starfieldvt<yyyyMMdd>.log` (Linux: `~/.local/share/StarfieldVT/logs/`), one file per day, last 5 kept, or the `--log` file. Useful searches: `[ERR]`, `[WRN]`, `skipped`, `Skipping`, `ww2ogg:`; for sound effects, `Found` (the line `Found N sounds (M from mods, E inside banks, K without a name) in S sources`), `Could not read bank`, `Could not read archive`, `Playing sound`, `Exporting sound`, `couldn't be converted`.
 
-`starfieldvt-export` logs to its own daily file in the same folder, `starfieldvt-export<yyyyMMdd>.log` (last 5 kept, up to 500 MB each), or to the `--log` file. Its first line is `starfieldvt-export <version> on <OS> (<architecture>)`, so a bug report can say which build ran. Bulk exports, from the window or the command, log these lines:
+`starfieldvt-export` logs to its own daily file in the same folder, `starfieldvt-export<yyyyMMdd>.log` (last 5 kept, up to 500 MB each), or to the `--log` file. Each run starts by logging `starfieldvt-export <version> on <OS> (<architecture>)`, so a bug report can say which build ran. Bulk exports, from the window or the command, log these lines:
 - Information, once per export: `Bulk export of <N> files to <folder>, layout <game folders|flat>, list.csv <on|off>`, then the summary `Bulk export finished: <W> written, <K> kept, <F> failed, cancelled <True|False>, <S> s, list <path>`;
 - Debug (`--verbose`), one per file: `Wrote <path> (<what>)` or `Kept <path> (already there)`;
 - Error, one per failure: `Failed to export <sound or line> to <path>`, with the reason; `Could not write <list.csv>` when the list can't be written (often open in Excel);

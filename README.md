@@ -118,7 +118,7 @@ The command (`sounds` or `voices`) comes first. The options:
 | `--game <folder>` | The game's `Data` folder. Without it, the tool uses the path the window saved, then looks for a Steam or Xbox install. |
 | `--verbose`, `-v` | Logs one line for every file. |
 | `--log <file>` | Writes the log to `<file>` instead of the daily file. |
-| `--version` | Prints the version, for example `starfieldvt-export 0.11.0`, and stops. The log's first line names the version too. |
+| `--version` | Prints the version, for example `starfieldvt-export 0.11.0`, and stops. Every run's log starts with a line that names the version too. |
 | `--help`, `-h` | Shows the help. |
 
 A value can also follow an `=`, as in `--group=WPN`. An unknown group, plugin or voice type stops the command with the names that do exist; for a voice type, it also names the plugins that have it.
@@ -145,7 +145,7 @@ The exit codes, for scripts:
 
 | Code | Meaning |
 |---|---|
-| 0 | Every file was written or kept, `--list`, `--help` or `--version` finished. |
+| 0 | Every file was written or kept, or `--list`, `--help` or `--version` finished. |
 | 1 | Some files failed; the rest were written. The log names each failure. |
 | 2 | The command line was wrong, or a group, plugin or voice type doesn't exist. |
 | 3 | The game's `Data` folder wasn't found. Use `--game`. |
