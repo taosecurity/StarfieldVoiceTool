@@ -12,7 +12,15 @@ public class StarfieldManager
     {
         var settings = SettingsManager.Instance;
         if (settings.HasValidGamePath())
-            return settings.StarfieldDataPath!;
+        {
+            var saved = settings.StarfieldDataPath!;
+            if (ModOrganizerProfile.TryResolve(saved) is { } mo2)
+            {
+                var merged = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
+                return mo2.MaterializeMergedDataFolder(merged);
+            }
+            return saved;
+        }
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {

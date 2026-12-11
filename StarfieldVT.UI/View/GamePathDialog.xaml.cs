@@ -77,7 +77,7 @@ public partial class GamePathDialog : Window
 
         if (dataPath == null)
         {
-            ShowMessage($"No Starfield.esm found in \"{SettingsManager.CleanUpTypedPath(typed)}\" or its Data folder. " +
+            ShowMessage($"No Starfield.esm or Mod Organizer 2 profile (ModOrganizer.ini / modlist.txt) found in \"{SettingsManager.CleanUpTypedPath(typed)}\" or its Data folder. " +
                         "Check the path, and that this account can read it.");
             return;
         }
