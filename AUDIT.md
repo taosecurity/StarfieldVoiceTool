@@ -1,5 +1,12 @@
 # StarfieldVoiceTool: audits
 
+## Release review of 0.11.1 (2026-12-17)
+
+- Code review (`/code-review high`) and security review (`/security-review`) of v0.11.0..980e7d1, run as headless sessions, one round each. Both were clean for blocking problems; nothing was fixed.
+- Code review: one important finding (the BnkExtractor commit must reach the fork before main and the v0.11.1 tag, which the release order already does) and one nit (the release job's checkout keeps credentials; hardening only, since no later step runs repo or artifact code).
+- Security review: no findings. The BnkExtractor change (two `TargetFramework` lines, net6 to net10.0) was read by hand.
+- Kept as a leftover: `persist-credentials: false` on the release job's checkout.
+
 ## Release review of 0.11.0 (2026-12-10)
 
 - Code review (`/code-review high`) and security review (`/security-review`) of v0.10.1..498d4d0, run as headless sessions, four rounds.

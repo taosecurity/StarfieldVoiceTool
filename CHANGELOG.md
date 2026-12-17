@@ -2,7 +2,7 @@
 
 All versions of Starfield Voice Tool, newest first. Each version's section is also its release notes on GitHub.
 
-## 0.11.1 (unreleased)
+## 0.11.1 (2026-12-17)
 
 ### What's new
 
