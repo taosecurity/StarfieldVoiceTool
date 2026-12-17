@@ -2,6 +2,28 @@
 
 All versions of Starfield Voice Tool, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.11.1 (unreleased)
+
+### What's new
+
+This release changes how the tool is built and published, not what it does. Every download now comes with a `.sha256` file, so you can check that the zip you got is the one that was published. The audio-extraction library inside the tool now builds on .NET 10 like the rest of the app. The downloads are self-contained, so you still install nothing.
+
+### Example
+
+```
+> starfieldvt-export --version
+starfieldvt-export 0.11.1
+```
+
+### Changes
+
+- A `.sha256` file is published beside each download zip. Check a zip with `sha256sum -c <zip>.sha256` (Linux, macOS, Git Bash) or compare the hash in the file with `Get-FileHash <zip>` in PowerShell.
+- The BnkExtractor audio library (our fork of the code by its authors) now targets .NET 10 instead of .NET 6, the same as the other projects. Exported files are byte-for-byte the same as before.
+- The release is now made by the build workflow from the tag, and its notes are this section of the changelog.
+- The build workflow's actions are pinned to exact commits, and the test packages are updated.
+- PRIVACY.md's "What it reads" now names the two things the Xbox app lookup reads on Windows: the `.GamingRoot` file on each drive and the game's `appxmanifest.xml`.
+- Because the version changed, the voice line cache rebuilds once on first start.
+
 ## 0.11.0 (2026-12-10)
 
 ### What's new
