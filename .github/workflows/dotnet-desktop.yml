@@ -23,6 +23,12 @@ jobs:
 
     runs-on: ${{ matrix.os }}
 
+    env:
+      # The one SDK every dotnet command here uses. The runner images also carry a newer SDK, which dotnet picks when no
+      # global.json says otherwise. The global.json is made here, not kept in the repo, so a build from source still
+      # works with any .NET 10 or newer SDK.
+      DOTNET_SDK_VERSION: "10.0.405"
+
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -39,10 +45,18 @@ jobs:
         if: runner.os == 'Linux'
         run: echo "SHORT_SHA=$(echo '${{ github.sha }}' | cut -c1-8)" >> $GITHUB_ENV
 
+      - name: Pin the .NET SDK (global.json)
+        shell: bash
+        run: printf '{"sdk":{"version":"%s","rollForward":"disable"}}\n' "$DOTNET_SDK_VERSION" > global.json
+
       - name: Install .NET
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with:
-          dotnet-version: 10.0.x
+          dotnet-version: ${{ env.DOTNET_SDK_VERSION }}
+
+      - name: The pinned SDK is the one in use
+        shell: bash
+        run: v=$(dotnet --version); [ "$v" = "$DOTNET_SDK_VERSION" ] || { echo "dotnet uses SDK $v, not $DOTNET_SDK_VERSION"; exit 1; }
 
       - name: Restore
         run: dotnet restore StarfieldVT.sln
@@ -73,6 +87,8 @@ jobs:
     steps:
       - name: Checkout (for CHANGELOG.md)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false   # gh gets the token from GH_TOKEN below, so git does not need to keep it
 
       - name: Download all artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
