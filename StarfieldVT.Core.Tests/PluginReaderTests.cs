@@ -41,16 +41,19 @@ public class PluginReaderTests
         }
     }
 
-    /// <summary>Fails without the fix only where file names are case-sensitive (Linux).</summary>
-    [Fact]
-    public void Open_FindsPluginsListedInOtherCase()
+    /// <summary>Without string files, this can fail only where file names are case-sensitive (Linux).</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_FindsPluginsListedInOtherCase(bool stringFiles)
     {
         using var dir = new TempDir();
-        WritePlugin(dir.Path, "MyMod.esm", Encoding.UTF8, stringFiles: false);
+        WritePlugin(dir.Path, "MyMod.esm", Encoding.UTF8, stringFiles);
 
         using var loadOrder = PluginReader.Open(dir.Path, ["mymod.esm"]);
 
-        Assert.Single(loadOrder.ListedOrder.Single().Mod!.Quests);
+        var quest = loadOrder.ListedOrder.Single().Mod!.Quests.Single();
+        Assert.Equal(German, quest.DialogTopics.Single().Responses.Single().Responses.Single().Text.String);
     }
 
     /// <summary>

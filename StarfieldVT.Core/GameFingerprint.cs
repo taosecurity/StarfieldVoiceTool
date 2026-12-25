@@ -5,8 +5,9 @@ namespace StarfieldVT.Core;
 
 /// <summary>
 /// A hash of the things the voice line cache depends on: which data folder is used, the plugins and
-/// archives in it (name, size, modified time) and the load order in Plugins.txt. A game update, a
-/// new mod or a load order change all produce a different fingerprint. With all mod voices included,
+/// archives in it and the loose string files in its Strings folder (name, size, modified time), and the
+/// load order in Plugins.txt. A game update, a new mod, a new translation or a load order change all
+/// produce a different fingerprint. With all mod voices included,
 /// the loose voice files and the option itself count too.
 /// </summary>
 public static class GameFingerprint
@@ -26,8 +27,13 @@ public static class GameFingerprint
 
         if (Directory.Exists(dataFolderPath))
         {
+            var stringsFolder = Path.Combine(dataFolderPath, "Strings");
             var files = Directory.EnumerateFiles(dataFolderPath)
                 .Where(file => Extensions.Any(ext => file.EndsWith(ext, StringComparison.OrdinalIgnoreCase)))
+                .Concat(Directory.Exists(stringsFolder)
+                    ? Directory.EnumerateFiles(stringsFolder)
+                        .Where(file => file.EndsWith("strings", StringComparison.OrdinalIgnoreCase))
+                    : [])
                 .Select(file => new FileInfo(file))
                 .OrderBy(info => info.Name, StringComparer.OrdinalIgnoreCase);
 

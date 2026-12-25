@@ -39,6 +39,26 @@ public class GameFingerprintTests
         File.WriteAllText(pluginsTxt, "*Other.esp");
         Assert.NotEqual(withArchive, GameFingerprint.Compute(data, pluginsTxt));
     }
+
+    [Fact]
+    public void Fingerprint_TracksLooseStringFiles()
+    {
+        using var dir = new TempDir();
+        var pluginsTxt = Path.Combine(dir.Path, "Plugins.txt");
+        var strings = Directory.CreateDirectory(Path.Combine(dir.Path, "Strings")).FullName;
+        var original = GameFingerprint.Compute(dir.Path, pluginsTxt);
+
+        File.WriteAllText(Path.Combine(strings, "readme.txt"), "ignored");
+        Assert.Equal(original, GameFingerprint.Compute(dir.Path, pluginsTxt));
+
+        var translation = Path.Combine(strings, "Mod_en.ILSTRINGS");
+        File.WriteAllText(translation, "text");
+        var added = GameFingerprint.Compute(dir.Path, pluginsTxt);
+        Assert.NotEqual(original, added);
+
+        File.WriteAllText(translation, "other text");
+        Assert.NotEqual(added, GameFingerprint.Compute(dir.Path, pluginsTxt));
+    }
 }
 
 public class CancelledRebuildTests

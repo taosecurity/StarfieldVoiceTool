@@ -36,8 +36,9 @@ public static class PluginReader
         var fileSystem = new FileSystem();
         var release = new GameReleaseInjection(GameRelease.Starfield);
         var dataFolder = new DataDirectoryInjection(dataFolderPath);
+        var files = Directory.EnumerateFiles(dataFolderPath).Select(file => Path.GetFileName(file)).ToHashSet();
         var listings = pluginNames.Select(name =>
-            new LoadOrderListing(ModKey.FromFileName(NameOnDisk(dataFolderPath, name)), enabled: true));
+            new LoadOrderListing(ModKey.FromFileName(NameOnDisk(files, name)), enabled: true));
         return new LoadOrderImporter<IStarfieldModGetter>(
                 fileSystem,
                 dataFolder,
@@ -51,14 +52,13 @@ public static class PluginReader
     }
 
     /// <summary>
-    /// Linux file names are case-sensitive, and Plugins.txt or a master list can spell a name differently from
-    /// the file. Mutagen looks for the exact name and can't open any plugin when one isn't found.
+    /// Plugins.txt or a master list can use other upper and lower case letters than the file name. Mutagen needs
+    /// the file's own spelling: to find a mod's loose string files, and on Linux to open any plugin at all.
     /// </summary>
-    private static string NameOnDisk(string dataFolderPath, string name) =>
-        File.Exists(Path.Combine(dataFolderPath, name))
+    private static string NameOnDisk(HashSet<string> files, string name) =>
+        files.Contains(name)
             ? name
-            : Directory.EnumerateFiles(dataFolderPath).Select(file => Path.GetFileName(file))
-                .FirstOrDefault(file => file.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
+            : files.FirstOrDefault(file => file.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
 
     /// <summary>Used for text in the plugin (which Mutagen counts as English) and for string files.</summary>
     private sealed class TextEncodings : IMutagenEncodingProvider
