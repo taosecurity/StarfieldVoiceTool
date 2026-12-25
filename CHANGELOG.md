@@ -21,14 +21,14 @@ After:  Der Pflanzenverkäufer heißt
 - Mods that store their text as Windows-1252 read the same as before.
 - Loose string files in `Data\Strings`, such as a translation, are now found when their names use different capital letters from the plugin's. The game's own string files do: `starfield_en.ilstrings` belongs to `Starfield.esm`.
 - On Linux, a plugin that `Plugins.txt` lists with different capital letters from its file name no longer stops every voice line from loading.
-- Mod names now appear as their files spell them, instead of as `Plugins.txt` lists them.
-- The log now says when voiced lines are left out because they have no English text.
+- Mod names can appear with different capital letters than before. They now follow the mod's own files instead of `Plugins.txt`.
+- The log now says when voiced lines are skipped because they have no English text.
 - Adding or changing a loose string file in `Data\Strings`, such as a translation, now refreshes the voice lines at the next start.
 - Because the version changed, the voice line cache rebuilds once on first start.
 
 ### Not yet
 
-- On Linux, a loose string file is read only when its name matches the plugin's capital letters and its extension is in capitals, as in `MyMod_en.ILSTRINGS`.
+- On Linux, a loose string file is read only when its folder is named `Strings`, its name matches the plugin's capital letters and its extension is in capitals, as in `Data/Strings/MyMod_en.ILSTRINGS`.
 - On Linux, a plugin whose file extension is in capital letters, such as `.ESM`, still stops the voice lines from loading.
 
 ## 0.11.1 (2026-12-17)

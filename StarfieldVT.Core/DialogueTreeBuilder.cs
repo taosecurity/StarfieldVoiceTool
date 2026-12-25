@@ -110,7 +110,7 @@ namespace StarfieldVT.Core
             }
             if (_noTextCount > 0)
             {
-                Log.Warning("{Count} voiced lines in {FileName} have no English text and are not listed",
+                Log.Warning("{Count} voiced lines in {FileName} are skipped because they have no English text",
                     _noTextCount, esm.FileName);
             }
 
@@ -210,7 +210,7 @@ namespace StarfieldVT.Core
 
             if (!innerResp.Text.TryLookup(Language.English, out var innerRespText) || innerRespText == null)
             {
-                _noTextCount++;
+                _noTextCount += wemFileRefs.Count;
                 return;
             }
 

@@ -52,6 +52,7 @@ public class PluginReaderTests
 
         using var loadOrder = PluginReader.Open(dir.Path, ["mymod.esm"]);
 
+        Assert.Equal("MyMod.esm", loadOrder.ListedOrder.Single().ModKey.FileName.String);
         var quest = loadOrder.ListedOrder.Single().Mod!.Quests.Single();
         Assert.Equal(German, quest.DialogTopics.Single().Responses.Single().Responses.Single().Text.String);
     }
