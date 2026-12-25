@@ -9,6 +9,10 @@ on:
   pull_request:
     branches: [ "main" ]
 
+# The release job asks for more itself
+permissions:
+  contents: read
+
 jobs:
   build:
     strategy:
