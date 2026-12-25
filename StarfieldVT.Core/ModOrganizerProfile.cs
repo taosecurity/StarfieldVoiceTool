@@ -120,7 +120,10 @@ public sealed class ModOrganizerProfile
         v = v.Trim();
         if (v.StartsWith("@ByteArray(", StringComparison.OrdinalIgnoreCase) && v.EndsWith(')'))
             v = v["@ByteArray(".Length..^1];
-        return v.Replace("\\\\", "\\").Replace("/", "\\").Trim('"');
+        v = v.Replace("\\\\", "\\").Trim('"');
+        if (OperatingSystem.IsWindows())
+            v = v.Replace("/", "\\");
+        return v;
     }
 
     private static Dictionary<string, string> ParseIni(string iniPath)
