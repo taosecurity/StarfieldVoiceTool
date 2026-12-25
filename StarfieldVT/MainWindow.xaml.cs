@@ -109,7 +109,7 @@ namespace StarfieldVT
 
             try
             {
-                await SoundEffectsView.ViewModel.EnsureLoadedAsync(StarfieldManager.GetGamePath());
+                await SoundEffectsView.ViewModel.EnsureLoadedAsync(StarfieldManager.GetGamePathForLoad());
             }
             catch (Exception ex)
             {
@@ -199,7 +199,7 @@ namespace StarfieldVT
         {
             SetLoadingState();
             _mainWindowModel.VoiceLineTableViewModel?.Clear();
-            await VoiceTypeTree.ReloadAsync(StarfieldManager.GetGamePath(), bustCache);
+            await VoiceTypeTree.ReloadAsync(StarfieldManager.GetGamePathForLoad(), bustCache);
         }
 
         private async Task<bool> EnsureGamePathConfigured()

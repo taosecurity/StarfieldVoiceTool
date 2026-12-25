@@ -63,9 +63,10 @@ public sealed class ModOrganizerProfile
         if (baseData == null || !File.Exists(Path.Combine(baseData, "Starfield.esm")))
             return null;
 
-        var profilesBase = ResolveMo2Dir(ini, instanceRoot, "profiles_directory", "profiles");
-        var modsBase = ResolveMo2Dir(ini, instanceRoot, "mod_directory", "mods");
-        var overwriteDir = ResolveMo2Dir(ini, instanceRoot, "overwrite_directory", "overwrite");
+        var baseDir = ResolveBaseDir(ini, instanceRoot);
+        var profilesBase = ResolveMo2Dir(ini, baseDir, instanceRoot, "profiles_directory", "profiles");
+        var modsBase = ResolveMo2Dir(ini, baseDir, instanceRoot, "mod_directory", "mods");
+        var overwriteDir = ResolveMo2Dir(ini, baseDir, instanceRoot, "overwrite_directory", "overwrite");
 
         if (profileDir == null)
         {
@@ -105,14 +106,28 @@ public sealed class ModOrganizerProfile
         return new ModOrganizerProfile(instanceRoot, profileDir, baseData, pluginsPath, modlistPath, orderedFolders);
     }
 
-    private static string ResolveMo2Dir(Dictionary<string, string> ini, string root, string key, string sub)
+    private static string ResolveBaseDir(Dictionary<string, string> ini, string instanceRoot)
+    {
+        if (ini.TryGetValue("base_directory", out var val))
+        {
+            var u = UnescapeMo2Path(val).Replace("%BASE_DIR%", instanceRoot, StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(u))
+                return Path.IsPathRooted(u) ? u : Path.Combine(instanceRoot, u);
+        }
+
+        return instanceRoot;
+    }
+
+    private static string ResolveMo2Dir(Dictionary<string, string> ini, string baseDir, string instanceRoot, string key, string sub)
     {
         if (ini.TryGetValue(key, out var val))
         {
-            var u = UnescapeMo2Path(val).Replace("%BASE_DIR%", root, StringComparison.OrdinalIgnoreCase);
-            if (!string.IsNullOrWhiteSpace(u)) return Path.IsPathRooted(u) ? u : Path.Combine(root, u);
+            var u = UnescapeMo2Path(val).Replace("%BASE_DIR%", instanceRoot, StringComparison.OrdinalIgnoreCase);
+            if (!string.IsNullOrWhiteSpace(u))
+                return Path.IsPathRooted(u) ? u : Path.Combine(baseDir, u);
         }
-        return Path.Combine(root, sub);
+
+        return Path.Combine(baseDir, sub);
     }
 
     private static string UnescapeMo2Path(string v)

@@ -17,12 +17,13 @@ public static class GameFingerprint
     public static string PluginsTxtPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Starfield", "Plugins.txt");
 
-    public static string Compute(string dataFolderPath, bool includeAllModVoices = false) =>
-        Compute(dataFolderPath, PluginsTxtPath, includeAllModVoices);
+    public static string Compute(string dataFolderPath, bool includeAllModVoices = false, ModOrganizerProfile? mo2Profile = null) =>
+        Compute(dataFolderPath, PluginsTxtPath, includeAllModVoices, mo2Profile);
 
-    public static string Compute(string dataFolderPath, string pluginsTxtPath, bool includeAllModVoices = false)
+    public static string Compute(string dataFolderPath, string pluginsTxtPath, bool includeAllModVoices = false, ModOrganizerProfile? mo2Profile = null)
     {
-        if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
+        var mo2 = mo2Profile ?? ModOrganizerProfile.TryResolve(dataFolderPath);
+        if (mo2 != null)
         {
             var sbMo2 = new StringBuilder();
             sbMo2.AppendLine("mo2").AppendLine(Path.GetFullPath(mo2.ProfileDir).ToLowerInvariant());

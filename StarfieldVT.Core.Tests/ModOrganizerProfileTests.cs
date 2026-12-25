@@ -85,6 +85,94 @@ public class ModOrganizerProfileTests
         Assert.False(File.Exists(Path.Combine(merged, "Disabled.esm")));
     }
 
+    [Fact]
+    public void TryResolve_UsesBaseDirectoryForDefaultFolders()
+    {
+        using var root = new TempDir();
+        var instanceRoot = Path.Combine(root.Path, "MO2");
+        var baseDir = Path.Combine(root.Path, "PortableBase");
+        var profilesDir = Path.Combine(baseDir, "profiles");
+        var profileDir = Path.Combine(profilesDir, "Default");
+        var modsDir = Path.Combine(baseDir, "mods");
+        var overwriteDir = Path.Combine(baseDir, "overwrite");
+        var gameDir = Path.Combine(root.Path, "Game");
+        var gameDataDir = Path.Combine(gameDir, "Data");
+
+        Directory.CreateDirectory(profileDir);
+        Directory.CreateDirectory(Path.Combine(modsDir, "ModA"));
+        Directory.CreateDirectory(overwriteDir);
+        Directory.CreateDirectory(gameDataDir);
+        File.WriteAllText(Path.Combine(gameDataDir, "Starfield.esm"), "base");
+        File.WriteAllText(Path.Combine(modsDir, "ModA", "ModA.esm"), "moda");
+        File.WriteAllLines(Path.Combine(profileDir, "modlist.txt"), ["+ModA"]);
+        File.WriteAllLines(Path.Combine(profileDir, "plugins.txt"), ["*Starfield.esm", "*ModA.esm"]);
+
+        var ini = $"""
+[General]
+gamePath=@ByteArray({Escape(gameDir)})
+selected_profile=@ByteArray(Default)
+base_directory=@ByteArray({Escape(baseDir)})
+""";
+        Directory.CreateDirectory(instanceRoot);
+        File.WriteAllText(Path.Combine(instanceRoot, "ModOrganizer.ini"), ini);
+
+        var profile = ModOrganizerProfile.TryResolve(instanceRoot);
+
+        Assert.NotNull(profile);
+        Assert.Equal(profileDir, profile!.ProfileDir);
+        Assert.Equal(Path.Combine(profileDir, "plugins.txt"), profile.PluginsTxtPath);
+        Assert.Equal(
+            new[] { overwriteDir, Path.Combine(modsDir, "ModA"), gameDataDir },
+            profile.OrderedDataFolders);
+    }
+
+    [Fact]
+    public void Rematerialize_PicksUpNewlyEnabledMod()
+    {
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path, enabledMods: ["ModA"]);
+
+        using var target = new TempDir();
+        var merged = Path.Combine(target.Path, "merged");
+
+        var first = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(first);
+        first!.MaterializeMergedDataFolder(merged);
+        Assert.True(File.Exists(Path.Combine(merged, "ModA.esm")));
+        Assert.False(File.Exists(Path.Combine(merged, "ModB.esp")));
+
+        File.WriteAllLines(Path.Combine(layout.ProfileDir, "modlist.txt"), ["+ModA", "+ModB", "-DisabledMod"]);
+
+        var reloaded = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(reloaded);
+        reloaded!.MaterializeMergedDataFolder(merged);
+        Assert.True(File.Exists(Path.Combine(merged, "ModA.esm")));
+        Assert.True(File.Exists(Path.Combine(merged, "ModB.esp")));
+    }
+
+    [Fact]
+    public void Compute_UsesPassedMo2Profile_NotSavedSettingsPath()
+    {
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(profile);
+
+        // A normal Data folder should get a normal fingerprint when no MO2 profile is passed.
+        var normalHash = GameFingerprint.Compute(layout.GameDataDir, includeAllModVoices: false, mo2Profile: null);
+        var mo2Hash = GameFingerprint.Compute(layout.GameDataDir, includeAllModVoices: false, mo2Profile: profile);
+
+        Assert.NotEqual(normalHash, mo2Hash);
+
+        // When the MO2 profile is passed, fingerprint is based on that profile, not the dataFolderPath.
+        using var other = new TempDir();
+        var otherData = Path.Combine(other.Path, "Data");
+        Directory.CreateDirectory(otherData);
+        File.WriteAllText(Path.Combine(otherData, "Starfield.esm"), "base");
+        var mo2Hash2 = GameFingerprint.Compute(otherData, includeAllModVoices: false, mo2Profile: profile);
+        Assert.Equal(mo2Hash, mo2Hash2);
+    }
+
     private static void AssertLinkedToSource(string source, string merged)
     {
         var mergedInfo = new FileInfo(merged);
@@ -106,8 +194,9 @@ public class ModOrganizerProfileTests
         File.WriteAllBytes(source, original);
     }
 
-    private static Mo2Layout CreateMo2Layout(string root)
+    private static Mo2Layout CreateMo2Layout(string root, IReadOnlyList<string>? enabledMods = null)
     {
+        enabledMods ??= ["ModA", "ModB"];
         var instanceRoot = Path.Combine(root, "MO2");
         var profilesDir = Path.Combine(instanceRoot, "profiles");
         var profileDir = Path.Combine(profilesDir, "Default");
@@ -141,12 +230,10 @@ public class ModOrganizerProfileTests
         Directory.CreateDirectory(disabled);
         File.WriteAllText(Path.Combine(disabled, "Disabled.esm"), "disabled");
 
-        File.WriteAllLines(Path.Combine(profileDir, "modlist.txt"),
-        [
-            "+ModA",
-            "+ModB",
-            "-DisabledMod",
-        ]);
+        var modList = new List<string>();
+        foreach (var name in new[] { "ModA", "ModB", "DisabledMod" })
+            modList.Add((enabledMods.Contains(name) ? "+" : "-") + name);
+        File.WriteAllLines(Path.Combine(profileDir, "modlist.txt"), modList);
 
         File.WriteAllLines(Path.Combine(profileDir, "plugins.txt"),
         [
