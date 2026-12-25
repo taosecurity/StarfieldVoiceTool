@@ -1,7 +1,6 @@
 ﻿using System.Diagnostics;
 using System.Runtime.InteropServices;
 using Mutagen.Bethesda;
-using Mutagen.Bethesda.Environments;
 using Mutagen.Bethesda.Plugins;
 using Mutagen.Bethesda.Plugins.Order;
 using Mutagen.Bethesda.Starfield;
@@ -33,12 +32,12 @@ namespace StarfieldVT.Core
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
                 EnsureLinuxPluginsFile(dataFolderPath);
 
-            using var env = BuildEnvironment(dataFolderPath);
+            using var loadOrder = OpenLoadOrder(dataFolderPath);
 
             progress.Report(new EsmLoadingProgress { Message = "Reading voice archives..." });
             var wemMap = new VoiceArchiveManager(dataFolderPath, includeAllModVoices).BuildWemMap();
 
-            var plugins = env.LoadOrder.ListedOrder.Where(esm => esm is { Enabled: true, ExistsOnDisk: true }).ToList();
+            var plugins = loadOrder.ListedOrder.Where(esm => esm is { Enabled: true, ExistsOnDisk: true }).ToList();
             var tree = new List<Master>();
             for (var i = 0; i < plugins.Count; i++)
             {
@@ -119,15 +118,15 @@ namespace StarfieldVT.Core
         }
 
         /// <summary>
-        /// The game environment for the data folder. The load order is read first, without loading any
-        /// plugin, and repaired, because Mutagen's Build() fails if any plugin's master isn't loaded before
+        /// The enabled plugins of the data folder, opened for reading. The load order is read first, without loading any
+        /// plugin, and repaired, because Mutagen fails if any plugin's master isn't loaded before
         /// it. Plugins that aren't in this Data folder (or whose masters aren't) are dropped. Masters that
         /// are on disk but not in the order, such as Creations the game loads from its content catalog
         /// (SFBGS050.esm and others), are added before the first plugin that needs them. On Windows without
         /// a Plugins.txt, the other plugins in the Data folder are added after the game's built-in ones, as
         /// the Linux Plugins.txt fallback does.
         /// </summary>
-        private static IGameEnvironment<IStarfieldMod, IStarfieldModGetter> BuildEnvironment(string dataFolderPath)
+        private static ILoadOrder<IModListing<IStarfieldModGetter>> OpenLoadOrder(string dataFolderPath)
         {
             var noPluginsTxt = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && !File.Exists(GameFingerprint.PluginsTxtPath);
             var enabled = LoadOrder.GetLoadOrderListings(GameRelease.Starfield, dataFolderPath, throwOnMissingMods: false)
@@ -168,10 +167,7 @@ namespace StarfieldVT.Core
                 Log.Information("No Plugins.txt at {Path}; also reading {Plugins} from the Data folder",
                     GameFingerprint.PluginsTxtPath, unlisted);
             }
-            return GameEnvironment.Typical.Builder<IStarfieldMod, IStarfieldModGetter>(GameRelease.Starfield)
-                .WithTargetDataFolder(dataFolderPath)
-                .WithLoadOrder(kept.Concat(unlisted).Select(name => ModKey.FromFileName(name)).ToArray())
-                .Build();
+            return PluginReader.Open(dataFolderPath, kept.Concat(unlisted));
         }
 
         private static void EnsureLinuxPluginsFile(string dataFolderPath)

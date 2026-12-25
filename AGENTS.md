@@ -4,7 +4,7 @@ Steps for an AI assistant helping someone use or build this tool. Every command 
 
 ## 1. What it is for
 
-Starfield Voice Tool is a desktop app (Windows and Linux, x64) that lists every voiced dialogue line in Starfield and in the player's installed mods, grouped by plugin and voice type. The user can search the dialogue text, play a line, and export it as a `.wav`. A second tab, **Sound Effects**, lists every Wwise sound (sound effects, ambience, music) from the game and from mods, by name, Wwise ID, folder and event; each can be played, exported as a `.wav`, or have its ID or event names copied. Since 0.10.0, both tabs export many lines or sounds at once (bulk export), and the command-line program `starfieldvt-export` does the same bulk exports without the window. This file describes version 0.11.0.
+Starfield Voice Tool is a desktop app (Windows and Linux, x64) that lists every voiced dialogue line in Starfield and in the player's installed mods, grouped by plugin and voice type. The user can search the dialogue text, play a line, and export it as a `.wav`. A second tab, **Sound Effects**, lists every Wwise sound (sound effects, ambience, music) from the game and from mods, by name, Wwise ID, folder and event; each can be played, exported as a `.wav`, or have its ID or event names copied. Since 0.10.0, both tabs export many lines or sounds at once (bulk export), and the command-line program `starfieldvt-export` does the same bulk exports without the window. This file describes version 0.11.2.
 
 Use it when someone wants to:
 - find or listen to a character's or voice type's lines;

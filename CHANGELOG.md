@@ -2,6 +2,25 @@
 
 All versions of Starfield Voice Tool, newest first. Each version's section is also its release notes on GitHub.
 
+## 0.11.2 (not released yet)
+
+### What's new
+
+Dialogue text in translated mods now shows its accented letters correctly. Before, a German line could show `wÃ¼rde` instead of `würde`, both in the window and in `list.csv`. Thank you to Sonic1SVK for reporting this with clear examples.
+
+### Example
+
+```
+Before: Der PflanzenverkÃ¤ufer heiÃŸt
+After:  Der Pflanzenverkäufer heißt
+```
+
+### Changes
+
+- Plugins can store their own text in one of two formats, UTF-8 or Windows-1252, and nothing in the plugin says which. Voice Tool always read it as Windows-1252. It now reads text as UTF-8 when it is valid UTF-8, and as Windows-1252 otherwise.
+- Mods that store their text as Windows-1252 read the same as before.
+- Because the version changed, the voice line cache rebuilds once on first start.
+
 ## 0.11.1 (2026-12-17)
 
 ### What's new
