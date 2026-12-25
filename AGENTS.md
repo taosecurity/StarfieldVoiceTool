@@ -94,7 +94,7 @@ Playing, single-file exports and choosing options are done in the window. Bulk e
 ## 6. Inputs, outputs, exit codes and logs
 
 Inputs (read only):
-- the game's `Data` folder: plugins (`.esm`, `.esp`, `.esl`), `.ba2` archives, and loose files under `Data\Sound\Voice`;
+- the game's `Data` folder: plugins (`.esm`, `.esp`, `.esl`), `.ba2` archives, loose string files in `Data\Strings`, and loose files under `Data\Sound\Voice`;
 - for the Sound Effects tab: the `.wem`, `.bnk` and bank `.json` files directly in `sound\soundbanks` of every archive (in load order) and of `Data\Sound\Soundbanks`; the later source wins for the same ID;
 - the load order in `%LOCALAPPDATA%\Starfield\Plugins.txt`. Without one, every plugin in `Data` is read, each after its masters. Plugins listed there but not in the chosen `Data` folder are skipped and listed in the log.
 

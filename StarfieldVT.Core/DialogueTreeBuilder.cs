@@ -23,6 +23,7 @@ namespace StarfieldVT.Core
         private readonly LuceneManager _luceneManager = LuceneManager.Instance();
         private int _lineCount = 0;
         private int _unvoicedCount = 0;
+        private int _noTextCount = 0;
 
         public List<Master> BuildTree(string dataFolderPath, string gameFingerprint, bool includeAllModVoices,
             IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken)
@@ -65,6 +66,7 @@ namespace StarfieldVT.Core
         {
             Log.Information("Loading plugin {FileName}", esm.FileName);
             _unvoicedCount = 0;
+            _noTextCount = 0;
             var linesByVoiceType = new Dictionary<string, List<VoiceLine>>();
             var quests = esm.Mod?.Quests.ToList() ?? [];
 
@@ -105,6 +107,11 @@ namespace StarfieldVT.Core
                 Log.Information(
                     "{Count} dialogue responses in {FileName} have no voice file (normal for player lines and unvoiced text)",
                     _unvoicedCount, esm.FileName);
+            }
+            if (_noTextCount > 0)
+            {
+                Log.Warning("{Count} voiced lines in {FileName} have no English text and are not listed",
+                    _noTextCount, esm.FileName);
             }
 
             var voiceTypes = linesByVoiceType.Select(voiceType => new VoiceType
@@ -203,6 +210,7 @@ namespace StarfieldVT.Core
 
             if (!innerResp.Text.TryLookup(Language.English, out var innerRespText) || innerRespText == null)
             {
+                _noTextCount++;
                 return;
             }
 

@@ -56,6 +56,21 @@ public class PluginReaderTests
         Assert.Equal(German, quest.DialogTopics.Single().Responses.Single().Responses.Single().Text.String);
     }
 
+    /// <summary>The game's own string files are lower case (starfield_en.ilstrings), its plugins are not.</summary>
+    [WindowsFact]
+    public void Open_FindsStringFilesInOtherCase()
+    {
+        using var dir = new TempDir();
+        WritePlugin(dir.Path, "MyMod.esm", Encoding.UTF8, stringFiles: true);
+        foreach (var file in Directory.GetFiles(Path.Combine(dir.Path, "Strings")))
+            File.Move(file, Path.Combine(dir.Path, "Strings", Path.GetFileName(file).ToLowerInvariant()));
+
+        using var loadOrder = PluginReader.Open(dir.Path, ["MyMod.esm"]);
+
+        var quest = loadOrder.ListedOrder.Single().Mod!.Quests.Single();
+        Assert.Equal(German, quest.DialogTopics.Single().Responses.Single().Responses.Single().Text.String);
+    }
+
     /// <summary>
     /// A plugin with one dialogue line, whose text is stored in the given encoding, in the plugin itself or in
     /// its English string files.

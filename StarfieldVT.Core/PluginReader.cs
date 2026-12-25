@@ -36,9 +36,10 @@ public static class PluginReader
         var fileSystem = new FileSystem();
         var release = new GameReleaseInjection(GameRelease.Starfield);
         var dataFolder = new DataDirectoryInjection(dataFolderPath);
-        var files = Directory.EnumerateFiles(dataFolderPath).Select(file => Path.GetFileName(file)).ToHashSet();
+        var files = FileNames(dataFolderPath);
+        var stringFiles = FileNames(Path.Combine(dataFolderPath, "Strings"));
         var listings = pluginNames.Select(name =>
-            new LoadOrderListing(ModKey.FromFileName(NameOnDisk(files, name)), enabled: true));
+            new LoadOrderListing(ModKey.FromFileName(MatchCase(name, files, stringFiles)), enabled: true));
         return new LoadOrderImporter<IStarfieldModGetter>(
                 fileSystem,
                 dataFolder,
@@ -52,13 +53,24 @@ public static class PluginReader
     }
 
     /// <summary>
-    /// Plugins.txt or a master list can use other upper and lower case letters than the file name. Mutagen needs
-    /// the file's own spelling: to find a mod's loose string files, and on Linux to open any plugin at all.
+    /// The game ignores upper and lower case in file names, but Mutagen finds a plugin's loose string files only
+    /// when they are spelled like the plugin name it is given, and on Linux also the plugin itself. So a plugin
+    /// gets its string files' spelling (the game's own are starfield_en.ilstrings for Starfield.esm), or else
+    /// its own file's. Linux can't open the plugin under another spelling, so there its own file's always wins.
     /// </summary>
-    private static string NameOnDisk(HashSet<string> files, string name) =>
-        files.Contains(name)
-            ? name
-            : files.FirstOrDefault(file => file.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
+    private static string MatchCase(string name, string[] files, string[] stringFiles)
+    {
+        var onDisk = Find(files, name) ?? name;
+        var modName = Path.GetFileNameWithoutExtension(name);
+        var strings = OperatingSystem.IsWindows() ? Find(stringFiles, modName + "_en.ilstrings") : null;
+        return strings == null ? onDisk : strings[..modName.Length] + Path.GetExtension(onDisk);
+    }
+
+    private static string? Find(string[] names, string name) =>
+        names.Contains(name) ? name : names.FirstOrDefault(n => n.Equals(name, StringComparison.OrdinalIgnoreCase));
+
+    private static string[] FileNames(string folder) =>
+        Directory.Exists(folder) ? Directory.GetFiles(folder).Select(file => Path.GetFileName(file)).ToArray() : [];
 
     /// <summary>Used for text in the plugin (which Mutagen counts as English) and for string files.</summary>
     private sealed class TextEncodings : IMutagenEncodingProvider

@@ -11,3 +11,15 @@ public sealed class UnixFactAttribute : FactAttribute
         }
     }
 }
+
+/// <summary>A test that runs only on Windows, where file names ignore upper and lower case.</summary>
+public sealed class WindowsFactAttribute : FactAttribute
+{
+    public WindowsFactAttribute()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            Skip = "Windows only: needs file names that ignore upper and lower case.";
+        }
+    }
+}

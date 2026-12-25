@@ -39,7 +39,7 @@ public static class GameFingerprint
 
             foreach (var info in files)
             {
-                sb.Append(info.Name.ToLowerInvariant()).Append('|')
+                sb.Append(info.Name).Append('|')
                     .Append(info.Length).Append('|')
                     .Append(info.LastWriteTimeUtc.Ticks).AppendLine();
             }

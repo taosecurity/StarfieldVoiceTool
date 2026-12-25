@@ -17,8 +17,8 @@ Starfield Voice Tool runs on your own computer. It collects no data and sends no
   Starfield's plugins) to look up the install. On Windows that means reading the Windows registry, Steam's library folders and, for the Xbox app's installs, the `.GamingRoot` file on each drive and the game's `appxmanifest.xml`; on Linux it means
   reading Steam's library folders. It only reads them. A game folder you pick in the window or give with `--game`
   is used instead.
-- It reads the game's `Data` folder: the plugins (`.esm`, `.esp`, `.esl`), the `.ba2` archives, and loose files
-  under `Data\Sound\Voice` and `Data\Sound\Soundbanks`.
+- It reads the game's `Data` folder: the plugins (`.esm`, `.esp`, `.esl`), the `.ba2` archives, loose string
+  files in `Data\Strings`, and loose files under `Data\Sound\Voice` and `Data\Sound\Soundbanks`.
 - It reads the load order in `%LOCALAPPDATA%\Starfield\Plugins.txt` (on Linux `~/.local/share/Starfield/Plugins.txt`).
   Without it, every plugin in `Data` is read.
 - It reads its own settings, cache and search index (below).

@@ -57,7 +57,11 @@ public class GameFingerprintTests
         Assert.NotEqual(original, added);
 
         File.WriteAllText(translation, "other text");
-        Assert.NotEqual(added, GameFingerprint.Compute(dir.Path, pluginsTxt));
+        var changed = GameFingerprint.Compute(dir.Path, pluginsTxt);
+        Assert.NotEqual(added, changed);
+
+        File.Move(translation, Path.Combine(strings, "mod_en.ILSTRINGS"));
+        Assert.NotEqual(changed, GameFingerprint.Compute(dir.Path, pluginsTxt));
     }
 }
 
