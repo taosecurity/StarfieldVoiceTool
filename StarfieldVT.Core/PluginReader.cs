@@ -14,16 +14,16 @@ using Mutagen.Bethesda.Strings.DI;
 
 namespace StarfieldVT.Core;
 
-/// <summary>Opens plugins for reading, with the right decoding for text stored in the plugin itself.</summary>
+/// <summary>Opens plugins for reading, with the right decoding for their text.</summary>
 public static class PluginReader
 {
     /// <summary>
-    /// Plugins without string files hold their text as UTF-8 (many translations) or Windows-1252, and nothing in
-    /// the plugin says which. Text that is valid UTF-8 is read as UTF-8, and anything else as Windows-1252.
+    /// Mods hold their English text (in the plugin, or in _en string files) as UTF-8 (many translations) or
+    /// Windows-1252, and nothing says which. Valid UTF-8 is read as UTF-8, and anything else as Windows-1252.
     /// Mutagen's own MutagenEncoding._utf8_1252 can't be used: its UTF-8 half replaces bad bytes instead of
     /// failing, so it never falls back and turns Windows-1252 letters into U+FFFD.
     /// </summary>
-    public static readonly IMutagenEncoding EmbeddedText = new MutagenEncodingFallbackWrapper(
+    public static readonly IMutagenEncoding EnglishText = new MutagenEncodingFallbackWrapper(
         new MutagenEncodingWrapper(new UTF8Encoding(encoderShouldEmitUTF8Identifier: false, throwOnInvalidBytes: true)),
         MutagenEncoding._1252);
 
@@ -36,7 +36,8 @@ public static class PluginReader
         var fileSystem = new FileSystem();
         var release = new GameReleaseInjection(GameRelease.Starfield);
         var dataFolder = new DataDirectoryInjection(dataFolderPath);
-        var listings = pluginNames.Select(name => new LoadOrderListing(ModKey.FromFileName(name), enabled: true));
+        var listings = pluginNames.Select(name =>
+            new LoadOrderListing(ModKey.FromFileName(NameOnDisk(dataFolderPath, name)), enabled: true));
         return new LoadOrderImporter<IStarfieldModGetter>(
                 fileSystem,
                 dataFolder,
@@ -45,7 +46,24 @@ public static class PluginReader
                 new MasterFlagsLookupProvider(release, fileSystem, dataFolder))
             .Import(new BinaryReadParameters
             {
-                StringsParam = new StringsReadParameters { NonLocalizedEncodingOverride = EmbeddedText }
+                StringsParam = new StringsReadParameters { EncodingProvider = new TextEncodings() }
             });
+    }
+
+    /// <summary>
+    /// Linux file names are case-sensitive, and Plugins.txt or a master list can spell a name differently from
+    /// the file. Mutagen looks for the exact name and can't open any plugin when one isn't found.
+    /// </summary>
+    private static string NameOnDisk(string dataFolderPath, string name) =>
+        File.Exists(Path.Combine(dataFolderPath, name))
+            ? name
+            : Directory.EnumerateFiles(dataFolderPath).Select(file => Path.GetFileName(file))
+                .FirstOrDefault(file => file.Equals(name, StringComparison.OrdinalIgnoreCase)) ?? name;
+
+    /// <summary>Used for text in the plugin (which Mutagen counts as English) and for string files.</summary>
+    private sealed class TextEncodings : IMutagenEncodingProvider
+    {
+        public IMutagenEncoding GetEncoding(GameRelease release, Language language) =>
+            language == Language.English ? EnglishText : MutagenEncoding.GetEncoding(release, language);
     }
 }

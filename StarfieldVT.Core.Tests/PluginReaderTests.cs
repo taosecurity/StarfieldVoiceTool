@@ -16,18 +16,20 @@ public class PluginReaderTests
     [InlineData("Ouch. Touch\u00e9.")]
     [InlineData("Plain text.")]
     [InlineData("")]
-    public void EmbeddedText_ReadsUtf8AndWindows1252(string text)
+    public void EnglishText_ReadsUtf8AndWindows1252(string text)
     {
-        Assert.Equal(text, PluginReader.EmbeddedText.GetString(Encoding.UTF8.GetBytes(text)));
-        Assert.Equal(text, PluginReader.EmbeddedText.GetString(Windows1252.GetBytes(text)));
+        Assert.Equal(text, PluginReader.EnglishText.GetString(Encoding.UTF8.GetBytes(text)));
+        Assert.Equal(text, PluginReader.EnglishText.GetString(Windows1252.GetBytes(text)));
     }
 
-    [Fact]
-    public void Open_ReadsUtf8AndWindows1252Plugins()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void Open_ReadsUtf8AndWindows1252Plugins(bool stringFiles)
     {
         using var dir = new TempDir();
-        WritePlugin(dir.Path, "Utf8.esm", Encoding.UTF8);
-        WritePlugin(dir.Path, "Windows1252.esm", Windows1252);
+        WritePlugin(dir.Path, "Utf8.esm", Encoding.UTF8, stringFiles);
+        WritePlugin(dir.Path, "Windows1252.esm", Windows1252, stringFiles);
 
         using var loadOrder = PluginReader.Open(dir.Path, ["Utf8.esm", "Windows1252.esm"]);
 
@@ -39,10 +41,25 @@ public class PluginReaderTests
         }
     }
 
-    /// <summary>A plugin with one dialogue line, whose text is stored in the plugin in the given encoding.</summary>
-    private static void WritePlugin(string folder, string name, Encoding encoding)
+    /// <summary>Fails without the fix only where file names are case-sensitive (Linux).</summary>
+    [Fact]
+    public void Open_FindsPluginsListedInOtherCase()
     {
-        var mod = new StarfieldMod(ModKey.FromFileName(name), StarfieldRelease.Starfield);
+        using var dir = new TempDir();
+        WritePlugin(dir.Path, "MyMod.esm", Encoding.UTF8, stringFiles: false);
+
+        using var loadOrder = PluginReader.Open(dir.Path, ["mymod.esm"]);
+
+        Assert.Single(loadOrder.ListedOrder.Single().Mod!.Quests);
+    }
+
+    /// <summary>
+    /// A plugin with one dialogue line, whose text is stored in the given encoding, in the plugin itself or in
+    /// its English string files.
+    /// </summary>
+    private static void WritePlugin(string folder, string name, Encoding encoding, bool stringFiles)
+    {
+        var mod = new StarfieldMod(ModKey.FromFileName(name), StarfieldRelease.Starfield) { UsingLocalization = stringFiles };
         var quest = new Quest(mod);
         mod.Quests.Add(quest);
         var topic = new DialogTopic(mod);
@@ -53,11 +70,14 @@ public class PluginReaderTests
         topic.Responses.Add(responses);
         quest.DialogTopics.Add(topic);
 
-        var path = Path.Combine(folder, name);
-        mod.WriteToBinary(path);
+        mod.WriteToBinary(Path.Combine(folder, name));
+        var path = stringFiles
+            ? Directory.EnumerateFiles(Path.Combine(folder, "Strings")).Single(file => Path.GetFileName(file)
+                .Equals(Path.GetFileNameWithoutExtension(name) + "_en.ilstrings", StringComparison.OrdinalIgnoreCase))
+            : Path.Combine(folder, name);
         var bytes = File.ReadAllBytes(path);
         var at = bytes.AsSpan().IndexOf(Encoding.ASCII.GetBytes(placeholder));
-        Assert.True(at > 0, "the placeholder text is not in the plugin");
+        Assert.True(at > 0, $"the placeholder text is not in {path}");
         encoding.GetBytes(German).CopyTo(bytes, at);
         File.WriteAllBytes(path, bytes);
     }

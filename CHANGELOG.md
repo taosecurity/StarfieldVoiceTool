@@ -17,8 +17,9 @@ After:  Der Pflanzenverkäufer heißt
 
 ### Changes
 
-- Plugins can store their own text in one of two formats, UTF-8 or Windows-1252, and nothing in the plugin says which. Voice Tool always read it as Windows-1252. It now reads text as UTF-8 when it is valid UTF-8, and as Windows-1252 otherwise.
+- Mods can store their text in one of two formats, UTF-8 or Windows-1252, and nothing says which. Voice Tool always read English text as Windows-1252. It now reads text as UTF-8 when it is valid UTF-8, and as Windows-1252 otherwise. This covers text in the plugin itself and in its English string files.
 - Mods that store their text as Windows-1252 read the same as before.
+- On Linux, a plugin listed with different capital letters from its file name no longer stops every voice line from loading.
 - Because the version changed, the voice line cache rebuilds once on first start.
 
 ## 0.11.1 (2026-12-17)
