@@ -26,22 +26,8 @@ namespace StarfieldVT.Core
         private int _noTextCount = 0;
 
         public List<Master> BuildTree(string dataFolderPath, string gameFingerprint, bool includeAllModVoices,
-            IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken)
+            IProgress<EsmLoadingProgress> progress, CancellationToken cancellationToken, string? mo2PluginsTxtPath = null)
         {
-            string? mo2PluginsTxtPath = null;
-            if ((ModOrganizerProfile.TryResolve(SettingsManager.Instance.StarfieldDataPath) ?? ModOrganizerProfile.TryResolve(dataFolderPath)) is { } mo2)
-            {
-                progress.Report(new EsmLoadingProgress { Message = "Linking Mod Organizer 2 virtual Data folder..." });
-                var mergedDir = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_merged_data");
-                dataFolderPath = mo2.MaterializeMergedDataFolder(mergedDir);
-                var fakeLocalAppData = Path.Combine(StarfieldVT.Core.Filesystem.AppDataFolder.GetAppDataFolder(), "mo2_localappdata");
-                var fakeStarfieldDir = Path.Combine(fakeLocalAppData, "Starfield");
-                Directory.CreateDirectory(fakeStarfieldDir);
-                if (File.Exists(mo2.PluginsTxtPath))
-                    File.Copy(mo2.PluginsTxtPath, Path.Combine(fakeStarfieldDir, "Plugins.txt"), overwrite: true);
-                mo2PluginsTxtPath = mo2.PluginsTxtPath;
-            }
-
             var stopwatch = Stopwatch.StartNew();
 
             if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))

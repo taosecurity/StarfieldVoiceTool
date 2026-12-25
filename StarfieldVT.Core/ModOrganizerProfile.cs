@@ -151,24 +151,31 @@ public sealed class ModOrganizerProfile
                     desired.TryAdd(name, file);
             }
         }
+
         foreach (var existing in Directory.EnumerateFiles(targetDir))
         {
             if (!desired.ContainsKey(Path.GetFileName(existing)))
-                try { File.Delete(existing); } catch { }
+                File.Delete(existing);
         }
+
         foreach (var (name, src) in desired)
         {
             var dst = Path.Combine(targetDir, name);
-            if (File.Exists(dst))
+            var dstInfo = new FileInfo(dst);
+            if (dstInfo.Exists || dstInfo.LinkTarget != null)
             {
-                var s = new FileInfo(src); var d = new FileInfo(dst);
-                if (s.Length == d.Length && s.LastWriteTimeUtc == d.LastWriteTimeUtc) continue;
-                try { File.Delete(dst); } catch { continue; }
+                if (IsSameLink(dst, src))
+                    continue;
+                File.Delete(dst);
             }
-            LinkOrCopy(src, dst);
+
+            LinkOrThrow(src, dst);
         }
+
         var targetVoice = Path.Combine(targetDir, "Sound", "Voice");
-        if (Directory.Exists(targetVoice)) try { Directory.Delete(targetVoice, true); } catch { }
+        if (Directory.Exists(targetVoice))
+            Directory.Delete(targetVoice, true);
+
         foreach (var folder in OrderedDataFolders)
         {
             var vf = VoiceArchiveManager.FindChildFolder(VoiceArchiveManager.FindChildFolder(folder, "Sound"), "Voice");
@@ -176,20 +183,77 @@ public sealed class ModOrganizerProfile
             foreach (var src in Directory.EnumerateFiles(vf, "*", SearchOption.AllDirectories))
             {
                 var dst = Path.Combine(targetVoice, Path.GetRelativePath(vf, src));
-                if (File.Exists(dst)) continue;
+                var dstInfo = new FileInfo(dst);
+                if (dstInfo.Exists || dstInfo.LinkTarget != null) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
-                LinkOrCopy(src, dst);
+                LinkOrThrow(src, dst);
             }
         }
+
         Log.Information("Materialized MO2 Data at {Path} ({Count} plugins/archives)", targetDir, desired.Count);
         return targetDir;
     }
 
-    private static void LinkOrCopy(string src, string dst)
+    private static bool IsSameLink(string linkPath, string expectedTarget)
     {
-        try { File.CreateSymbolicLink(dst, src); return; } catch { }
-        try { if (OperatingSystem.IsWindows() && CreateHardLink(dst, src, IntPtr.Zero)) return; } catch { }
-        File.Copy(src, dst, overwrite: true);
+        try
+        {
+            var fi = new FileInfo(linkPath);
+            if (fi.LinkTarget != null)
+            {
+                var target = fi.LinkTarget;
+                if (!Path.IsPathRooted(target))
+                    target = Path.GetFullPath(target, Path.GetDirectoryName(linkPath)!);
+                return string.Equals(Path.GetFullPath(target), Path.GetFullPath(expectedTarget), StringComparison.OrdinalIgnoreCase);
+            }
+
+            var s = new FileInfo(expectedTarget);
+            return fi.Exists && s.Exists && fi.Length == s.Length && fi.LastWriteTimeUtc == s.LastWriteTimeUtc;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
+    private static void LinkOrThrow(string src, string dst)
+    {
+        Exception? symlinkError = null;
+        try
+        {
+            File.CreateSymbolicLink(dst, src);
+            return;
+        }
+        catch (Exception ex)
+        {
+            symlinkError = ex;
+        }
+
+        Exception? hardLinkError = null;
+        if (OperatingSystem.IsWindows())
+        {
+            try
+            {
+                if (CreateHardLink(dst, src, IntPtr.Zero))
+                    return;
+                hardLinkError = new IOException($"CreateHardLink failed (Win32 error {Marshal.GetLastWin32Error()}).");
+            }
+            catch (Exception ex)
+            {
+                hardLinkError = ex;
+            }
+        }
+
+        var sameVolumeHint = OperatingSystem.IsWindows()
+            ? " Put the Starfield Voice Tool app data folder and the MO2 mods/game files on the same drive so hardlinks work, or enable Windows Developer Mode (or run as administrator) so symlinks work."
+            : " Put the Starfield Voice Tool app data folder and the MO2 mods/game files on the same filesystem so hardlinks work, or make sure symlinks are allowed.";
+
+        throw new InvalidOperationException(
+            $"Could not link \"{src}\" to \"{dst}\". Mod Organizer 2 mode needs symlinks or hardlinks and never copies game/mod archives." +
+            sameVolumeHint +
+            $" Symlink error: {symlinkError.Message}" +
+            (hardLinkError != null ? $" Hardlink error: {hardLinkError.Message}" : string.Empty),
+            hardLinkError ?? symlinkError);
     }
 
     [DllImport("Kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]

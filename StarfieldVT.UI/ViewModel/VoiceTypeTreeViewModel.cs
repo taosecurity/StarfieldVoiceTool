@@ -67,8 +67,9 @@ public class VoiceTypeTreeViewModel
 
                 // the cache goes first: a cancelled build then can't leave a valid cache over an empty index
                 cacheManager.BeginRebuild(() => LuceneManager.Instance().DeleteIndex());
+                var mo2PluginsTxtPath = StarfieldManager.ResolveGamePath().Mo2PluginsTxtPath;
                 return new DialogueTreeBuilder().BuildTree(dataFolderPath, fingerprint, includeAllModVoices, progress,
-                    cancellationToken);
+                    cancellationToken, mo2PluginsTxtPath);
             }, cancellationToken);
 
             _searchableMasters = tree;
