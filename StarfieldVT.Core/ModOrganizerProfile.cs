@@ -64,9 +64,9 @@ public sealed class ModOrganizerProfile
             return null;
 
         var baseDir = ResolveBaseDir(ini, instanceRoot);
-        var profilesBase = ResolveMo2Dir(ini, baseDir, instanceRoot, "profiles_directory", "profiles");
-        var modsBase = ResolveMo2Dir(ini, baseDir, instanceRoot, "mod_directory", "mods");
-        var overwriteDir = ResolveMo2Dir(ini, baseDir, instanceRoot, "overwrite_directory", "overwrite");
+        var profilesBase = ResolveMo2Dir(ini, baseDir, "profiles_directory", "profiles");
+        var modsBase = ResolveMo2Dir(ini, baseDir, "mod_directory", "mods");
+        var overwriteDir = ResolveMo2Dir(ini, baseDir, "overwrite_directory", "overwrite");
 
         if (profileDir == null)
         {
@@ -118,11 +118,11 @@ public sealed class ModOrganizerProfile
         return instanceRoot;
     }
 
-    private static string ResolveMo2Dir(Dictionary<string, string> ini, string baseDir, string instanceRoot, string key, string sub)
+    private static string ResolveMo2Dir(Dictionary<string, string> ini, string baseDir, string key, string sub)
     {
         if (ini.TryGetValue(key, out var val))
         {
-            var u = UnescapeMo2Path(val).Replace("%BASE_DIR%", instanceRoot, StringComparison.OrdinalIgnoreCase);
+            var u = UnescapeMo2Path(val).Replace("%BASE_DIR%", baseDir, StringComparison.OrdinalIgnoreCase);
             if (!string.IsNullOrWhiteSpace(u))
                 return Path.IsPathRooted(u) ? u : Path.Combine(baseDir, u);
         }
@@ -204,6 +204,26 @@ public sealed class ModOrganizerProfile
                 var dstInfo = new FileInfo(dst);
                 if (dstInfo.Exists || dstInfo.LinkTarget != null) continue;
                 Directory.CreateDirectory(Path.GetDirectoryName(dst)!);
+                LinkOrThrow(src, dst);
+            }
+        }
+
+        var targetStrings = Path.Combine(targetDir, "Strings");
+        if (Directory.Exists(targetStrings))
+            Directory.Delete(targetStrings, true);
+
+        foreach (var folder in OrderedDataFolders)
+        {
+            var sf = VoiceArchiveManager.FindChildFolder(folder, "Strings");
+            if (sf == null) continue;
+            foreach (var src in Directory.EnumerateFiles(sf))
+            {
+                if (!src.EndsWith("strings", StringComparison.OrdinalIgnoreCase)) continue;
+                var name = Path.GetFileName(src);
+                var dst = Path.Combine(targetStrings, name);
+                var dstInfo = new FileInfo(dst);
+                if (dstInfo.Exists || dstInfo.LinkTarget != null) continue;
+                Directory.CreateDirectory(targetStrings);
                 LinkOrThrow(src, dst);
             }
         }

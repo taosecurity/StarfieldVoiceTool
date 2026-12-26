@@ -133,13 +133,19 @@ namespace StarfieldVT.Core
         /// a Plugins.txt, the other plugins in the Data folder are added after the game's built-in ones, as
         /// the Linux Plugins.txt fallback does.
         /// </summary>
+        public static bool ShouldLoadUnlistedPlugins(bool mo2PluginsUsed) =>
+            !mo2PluginsUsed
+            && RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            && !File.Exists(GameFingerprint.PluginsTxtPath);
+
         private static ILoadOrder<IModListing<IStarfieldModGetter>> OpenLoadOrder(string dataFolderPath, string? mo2PluginsTxtPath = null)
         {
-            var noPluginsTxt = RuntimeInformation.IsOSPlatform(OSPlatform.Windows) && !File.Exists(GameFingerprint.PluginsTxtPath);
+            var mo2PluginsUsed = mo2PluginsTxtPath != null && File.Exists(mo2PluginsTxtPath);
+            var noPluginsTxt = ShouldLoadUnlistedPlugins(mo2PluginsUsed);
             var officialMasters = new[] { "Starfield.esm", "Constellation.esm", "OldMars.esm", "BlueprintShips-Starfield.esm", "ShatteredSpace.esm", "SFBGS003.esm", "SFBGS004.esm", "SFBGS006.esm", "SFBGS007.esm", "SFBGS008.esm", "sfbgs00d.esm", "SFBGS047.esm", "SFBGS050.esm" };
-            var enabled = (mo2PluginsTxtPath != null && File.Exists(mo2PluginsTxtPath))
+            var enabled = mo2PluginsUsed
                 ? officialMasters.Concat(
-                    File.ReadAllLines(mo2PluginsTxtPath)
+                    File.ReadAllLines(mo2PluginsTxtPath!)
                         .Select(l => l.Trim())
                         .Where(l => l.StartsWith('*') && VoicePaths.IsPluginName(l[1..]))
                         .Select(l => l[1..]))

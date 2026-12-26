@@ -29,6 +29,10 @@ public static class GameFingerprint
             sbMo2.AppendLine("mo2").AppendLine(Path.GetFullPath(mo2.ProfileDir).ToLowerInvariant());
             if (File.Exists(mo2.ModListTxtPath)) sbMo2.AppendLine(File.ReadAllText(mo2.ModListTxtPath));
             if (File.Exists(mo2.PluginsTxtPath)) sbMo2.AppendLine(File.ReadAllText(mo2.PluginsTxtPath));
+
+            var stringsByName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            var voiceFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
             foreach (var folder in mo2.OrderedDataFolders)
             {
                 if (!Directory.Exists(folder)) continue;
@@ -38,8 +42,52 @@ public static class GameFingerprint
                 {
                     sbMo2.Append(info.Name.ToLowerInvariant()).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).AppendLine();
                 }
+
+                var sf = VoiceArchiveManager.FindChildFolder(folder, "Strings");
+                if (sf != null)
+                {
+                    foreach (var file in Directory.EnumerateFiles(sf)
+                        .Where(f => f.EndsWith("strings", StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                    {
+                        stringsByName.TryAdd(Path.GetFileName(file), file);
+                    }
+                }
+
+                if (includeAllModVoices)
+                {
+                    var vf = VoiceArchiveManager.FindChildFolder(VoiceArchiveManager.FindChildFolder(folder, "Sound"), "Voice");
+                    if (vf != null)
+                    {
+                        foreach (var file in Directory.EnumerateFiles(vf, "*", SearchOption.AllDirectories)
+                            .OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+                        {
+                            voiceFiles.TryAdd(Path.GetRelativePath(vf, file), file);
+                        }
+                    }
+                }
             }
-            sbMo2.AppendLine(includeAllModVoices ? "all-voices" : "en-voices");
+
+            foreach (var (name, path) in stringsByName.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+            {
+                var info = new FileInfo(path);
+                sbMo2.Append("strings\\").Append(name.ToLowerInvariant()).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).AppendLine();
+            }
+
+            if (includeAllModVoices)
+            {
+                sbMo2.AppendLine("include all mod voices");
+                foreach (var (rel, path) in voiceFiles.OrderBy(kv => kv.Key, StringComparer.OrdinalIgnoreCase))
+                {
+                    var info = new FileInfo(path);
+                    sbMo2.Append("voice\\").Append(rel.ToLowerInvariant()).Append('|').Append(info.Length).Append('|').Append(info.LastWriteTimeUtc.Ticks).AppendLine();
+                }
+            }
+            else
+            {
+                sbMo2.AppendLine("en-voices");
+            }
+
             return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(sbMo2.ToString())));
         }
 

@@ -262,6 +262,130 @@ overwrite_directory=@ByteArray({Escape(overwriteDir)})
 
     private static string Escape(string path) => path.Replace("\\", "\\\\");
 
+    [Fact]
+    public void TryResolve_UsesBaseDirPlaceholderForConfiguredDirectories()
+    {
+        using var root = new TempDir();
+        var instanceRoot = Path.Combine(root.Path, "MO2");
+        var baseDir = Path.Combine(root.Path, "PortableBase");
+        var profilesDir = Path.Combine(baseDir, "profiles");
+        var profileDir = Path.Combine(profilesDir, "Default");
+        var modsDir = Path.Combine(baseDir, "mods");
+        var overwriteDir = Path.Combine(baseDir, "overwrite");
+        var gameDir = Path.Combine(root.Path, "Game");
+        var gameDataDir = Path.Combine(gameDir, "Data");
+
+        Directory.CreateDirectory(profileDir);
+        Directory.CreateDirectory(Path.Combine(modsDir, "ModA"));
+        Directory.CreateDirectory(overwriteDir);
+        Directory.CreateDirectory(gameDataDir);
+        File.WriteAllText(Path.Combine(gameDataDir, "Starfield.esm"), "base");
+        File.WriteAllText(Path.Combine(modsDir, "ModA", "ModA.esm"), "moda");
+        File.WriteAllLines(Path.Combine(profileDir, "modlist.txt"), ["+ModA"]);
+        File.WriteAllLines(Path.Combine(profileDir, "plugins.txt"), ["*Starfield.esm", "*ModA.esm"]);
+
+        var ini = $"""
+[General]
+gamePath=@ByteArray({Escape(gameDir)})
+selected_profile=@ByteArray(Default)
+base_directory=@ByteArray({Escape(baseDir)})
+
+[Settings]
+profiles_directory=%BASE_DIR%/profiles
+mod_directory=%BASE_DIR%/mods
+overwrite_directory=%BASE_DIR%/overwrite
+""";
+        Directory.CreateDirectory(instanceRoot);
+        File.WriteAllText(Path.Combine(instanceRoot, "ModOrganizer.ini"), ini);
+
+        var profile = ModOrganizerProfile.TryResolve(instanceRoot);
+
+        Assert.NotNull(profile);
+        Assert.Equal(profileDir, profile!.ProfileDir);
+        Assert.Equal(
+            new[] { overwriteDir, Path.Combine(modsDir, "ModA"), gameDataDir },
+            profile.OrderedDataFolders);
+    }
+
+    [Fact]
+    public void ShouldLoadUnlistedPlugins_FalseWhenMo2PluginsUsed()
+    {
+        // When MO2's plugins.txt is the source of truth, do not fall back to loading every plugin
+        // in the Data folder just because %LOCALAPPDATA%\Starfield\Plugins.txt is missing.
+        Assert.False(DialogueTreeBuilder.ShouldLoadUnlistedPlugins(mo2PluginsUsed: true));
+    }
+
+    [Fact]
+    public void ResolvePath_DoesNotRematerialize_WhenCached()
+    {
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path, enabledMods: ["ModA"]);
+
+        var first = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true);
+        Assert.True(File.Exists(Path.Combine(first.DataPath, "ModA.esm")));
+        Assert.False(File.Exists(Path.Combine(first.DataPath, "ModB.esp")));
+
+        // Change MO2 profile on disk but do not rematerialize (simulates Sound Effects / playback).
+        File.WriteAllLines(Path.Combine(layout.ProfileDir, "modlist.txt"), ["+ModA", "+ModB", "-DisabledMod"]);
+
+        var cached = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: false);
+        Assert.Equal(first.DataPath, cached.DataPath);
+        Assert.False(File.Exists(Path.Combine(cached.DataPath, "ModB.esp")));
+
+        // A load rematerializes and picks up the change.
+        var reloaded = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true);
+        Assert.True(File.Exists(Path.Combine(reloaded.DataPath, "ModB.esp")));
+    }
+
+    [Fact]
+    public void MaterializeMergedDataFolder_LinksLooseStrings_AndFingerprintChanges()
+    {
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        var modAStrings = Path.Combine(layout.ModsDir, "ModA", "Strings");
+        Directory.CreateDirectory(modAStrings);
+        File.WriteAllText(Path.Combine(modAStrings, "ModA_en.STRINGS"), "strings");
+
+        var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(profile);
+
+        using var target = new TempDir();
+        var merged = Path.Combine(target.Path, "merged");
+        profile!.MaterializeMergedDataFolder(merged);
+
+        var mergedString = Path.Combine(merged, "Strings", "ModA_en.STRINGS");
+        Assert.True(File.Exists(mergedString));
+        AssertLinkedToSource(Path.Combine(modAStrings, "ModA_en.STRINGS"), mergedString);
+
+        var hash1 = GameFingerprint.Compute(merged, includeAllModVoices: false, mo2Profile: profile);
+        File.WriteAllText(Path.Combine(modAStrings, "ModA_en.STRINGS"), "strings-changed");
+        var hash2 = GameFingerprint.Compute(merged, includeAllModVoices: false, mo2Profile: profile);
+
+        Assert.NotEqual(hash1, hash2);
+    }
+
+    [Fact]
+    public void Compute_Mo2LooseVoiceFileChangesFingerprint_WhenIncludeModVoices()
+    {
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        var voiceDir = Path.Combine(layout.ModsDir, "ModA", "Sound", "Voice", "moda.esp", "npc");
+        Directory.CreateDirectory(voiceDir);
+        File.WriteAllText(Path.Combine(voiceDir, "line1.fuz"), "a");
+
+        var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(profile);
+
+        var off = GameFingerprint.Compute(layout.GameDataDir, includeAllModVoices: false, mo2Profile: profile);
+        var on1 = GameFingerprint.Compute(layout.GameDataDir, includeAllModVoices: true, mo2Profile: profile);
+
+        File.WriteAllText(Path.Combine(voiceDir, "line1.fuz"), "b");
+        var on2 = GameFingerprint.Compute(layout.GameDataDir, includeAllModVoices: true, mo2Profile: profile);
+
+        Assert.NotEqual(off, on1);
+        Assert.NotEqual(on1, on2);
+    }
+
     private sealed record Mo2Layout(
         string InstanceRoot,
         string ProfileDir,
