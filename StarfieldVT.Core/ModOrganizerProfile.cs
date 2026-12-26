@@ -1,5 +1,9 @@
 using System.Runtime.InteropServices;
+using System.Text;
+
 using Serilog;
+
+using StarfieldVT.Core.Sounds;
 
 namespace StarfieldVT.Core;
 
@@ -32,23 +36,67 @@ public sealed class ModOrganizerProfile
         var path = SettingsManager.CleanUpTypedPath(rawPath);
         if (!Directory.Exists(path)) return null;
 
+        // A normal Data folder is never an MO2 path, even if it happens to contain a
+        // ModOrganizer.ini or modlist.txt file.
+        if (File.Exists(Path.Combine(path, "Starfield.esm"))) return null;
+
+        var hasModList = File.Exists(Path.Combine(path, "modlist.txt"));
+        var hasIni = File.Exists(Path.Combine(path, "ModOrganizer.ini"));
+        if (!hasModList && !hasIni) return null;
+
+        if (!OperatingSystem.IsWindows())
+            throw new InvalidOperationException(
+                "Mod Organizer 2 profile support is only available on Windows. " +
+                "On Linux or macOS, set the game path to Starfield's Data folder instead.");
+
         string? instanceRoot = null;
         string? profileDir = null;
 
-        if (File.Exists(Path.Combine(path, "modlist.txt")))
+        if (hasModList)
         {
             profileDir = path;
             var parent = Directory.GetParent(path);
             if (parent != null && parent.Name.Equals("profiles", StringComparison.OrdinalIgnoreCase))
+            {
                 instanceRoot = parent.Parent?.FullName;
+                if (instanceRoot == null || !File.Exists(Path.Combine(instanceRoot, "ModOrganizer.ini")))
+                    throw new InvalidOperationException(
+                        $"The Mod Organizer 2 profile folder \"{path}\" is inside a \"profiles\" folder, but its instance folder " +
+                        $"\"{instanceRoot ?? parent.Parent?.FullName ?? parent.FullName}\" has no ModOrganizer.ini. " +
+                        "Point to a complete Mod Organizer 2 instance folder or to a profile folder inside one.");
+            }
         }
 
-        if (instanceRoot == null && File.Exists(Path.Combine(path, "ModOrganizer.ini")))
+        if (instanceRoot == null && hasIni)
             instanceRoot = path;
 
         if (instanceRoot == null) return null;
 
         var ini = ParseIni(Path.Combine(instanceRoot, "ModOrganizer.ini"));
+        var baseDir = ResolveBaseDir(ini, instanceRoot);
+        var profilesBase = ResolveMo2Dir(ini, baseDir, "profiles_directory", "profiles");
+        var modsBase = ResolveMo2Dir(ini, baseDir, "mod_directory", "mods");
+        var overwriteDir = ResolveMo2Dir(ini, baseDir, "overwrite_directory", "overwrite");
+
+        if (profileDir == null)
+        {
+            if (!ini.TryGetValue("selected_profile", out var sp) || string.IsNullOrWhiteSpace(sp))
+                throw new InvalidOperationException(
+                    $"ModOrganizer.ini in \"{instanceRoot}\" has no selected_profile. " +
+                    "Select a profile in Mod Organizer 2, or point to a profile folder that contains modlist.txt.");
+
+            var profileName = UnescapeMo2Path(sp);
+            var candidate = Path.IsPathRooted(profileName)
+                ? profileName
+                : Path.Combine(profilesBase, profileName);
+            if (!Directory.Exists(candidate))
+                throw new InvalidOperationException(
+                    $"The selected profile \"{profileName}\" in \"{Path.Combine(instanceRoot, "ModOrganizer.ini")}\" was not found at \"{candidate}\".");
+            profileDir = candidate;
+        }
+
+        if (!Directory.Exists(profileDir)) return null;
+
         string? baseData = null;
         if (ini.TryGetValue("gamePath", out var rawGamePath))
         {
@@ -62,27 +110,6 @@ public sealed class ModOrganizerProfile
         baseData ??= SettingsManager.Instance.TryAutoDetectGamePath();
         if (baseData == null || !File.Exists(Path.Combine(baseData, "Starfield.esm")))
             return null;
-
-        var baseDir = ResolveBaseDir(ini, instanceRoot);
-        var profilesBase = ResolveMo2Dir(ini, baseDir, "profiles_directory", "profiles");
-        var modsBase = ResolveMo2Dir(ini, baseDir, "mod_directory", "mods");
-        var overwriteDir = ResolveMo2Dir(ini, baseDir, "overwrite_directory", "overwrite");
-
-        if (profileDir == null)
-        {
-            if (ini.TryGetValue("selected_profile", out var sp))
-            {
-                var candidate = Path.IsPathRooted(UnescapeMo2Path(sp))
-                    ? UnescapeMo2Path(sp)
-                    : Path.Combine(profilesBase, UnescapeMo2Path(sp));
-                if (Directory.Exists(candidate)) profileDir = candidate;
-            }
-            if (profileDir == null && Directory.Exists(profilesBase))
-                profileDir = Directory.EnumerateDirectories(profilesBase)
-                    .FirstOrDefault(d => File.Exists(Path.Combine(d, "modlist.txt")));
-        }
-
-        if (profileDir == null || !Directory.Exists(profileDir)) return null;
 
         var modlistPath = Path.Combine(profileDir, "modlist.txt");
         var pluginsPath = Path.Combine(profileDir, "plugins.txt");
@@ -134,11 +161,72 @@ public sealed class ModOrganizerProfile
     {
         v = v.Trim();
         if (v.StartsWith("@ByteArray(", StringComparison.OrdinalIgnoreCase) && v.EndsWith(')'))
-            v = v["@ByteArray(".Length..^1];
-        v = v.Replace("\\\\", "\\").Trim('"');
+        {
+            v = DecodeByteArray(v["@ByteArray(".Length..^1]);
+        }
+        else
+        {
+            v = v.Replace("\\\\", "\\");
+        }
+        v = v.Trim('"');
         if (OperatingSystem.IsWindows())
             v = v.Replace("/", "\\");
         return v;
+    }
+
+    /// <summary>
+    /// Decode the contents of an MO2 @ByteArray(...) value. Qt escapes backslashes and quotes with a
+    /// backslash and non-ASCII bytes as \xHH; those bytes are UTF-8 (for example Fran\xc3\xa7ais is
+    /// Français).
+    /// </summary>
+    private static string DecodeByteArray(string inner)
+    {
+        var bytes = new List<byte>(inner.Length);
+        for (var i = 0; i < inner.Length; i++)
+        {
+            var c = inner[i];
+            if (c == '\\' && i + 1 < inner.Length)
+            {
+                var next = inner[i + 1];
+                if ((next is 'x' or 'X') && i + 3 < inner.Length &&
+                    TryParseHex(inner[i + 2], out var hi) && TryParseHex(inner[i + 3], out var lo))
+                {
+                    bytes.Add((byte)((hi << 4) | lo));
+                    i += 3;
+                    continue;
+                }
+                if (next is '\\' or '"')
+                {
+                    bytes.Add((byte)next);
+                    i++;
+                    continue;
+                }
+            }
+
+            if (c < 0x80)
+            {
+                bytes.Add((byte)c);
+            }
+            else if (char.IsHighSurrogate(c) && i + 1 < inner.Length && char.IsLowSurrogate(inner[i + 1]))
+            {
+                bytes.AddRange(Encoding.UTF8.GetBytes(inner.Substring(i, 2)));
+                i++;
+            }
+            else
+            {
+                bytes.AddRange(Encoding.UTF8.GetBytes(c.ToString()));
+            }
+        }
+        return Encoding.UTF8.GetString(bytes.ToArray());
+    }
+
+    private static bool TryParseHex(char c, out int value)
+    {
+        if (c is >= '0' and <= '9') { value = c - '0'; return true; }
+        if (c is >= 'a' and <= 'f') { value = c - 'a' + 10; return true; }
+        if (c is >= 'A' and <= 'F') { value = c - 'A' + 10; return true; }
+        value = 0;
+        return false;
     }
 
     private static Dictionary<string, string> ParseIni(string iniPath)
@@ -157,6 +245,11 @@ public sealed class ModOrganizerProfile
 
     public string MaterializeMergedDataFolder(string targetDir)
     {
+        if (!OperatingSystem.IsWindows())
+            throw new InvalidOperationException(
+                "Mod Organizer 2 profile support is only available on Windows. " +
+                "On Linux or macOS, set the game path to Starfield's Data folder instead.");
+
         Directory.CreateDirectory(targetDir);
         var desired = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         foreach (var folder in OrderedDataFolders)
@@ -228,6 +321,26 @@ public sealed class ModOrganizerProfile
             }
         }
 
+        var targetSoundbanks = Path.Combine(targetDir, "Sound", "Soundbanks");
+        if (Directory.Exists(targetSoundbanks))
+            Directory.Delete(targetSoundbanks, true);
+
+        foreach (var folder in OrderedDataFolders)
+        {
+            var sbf = VoiceArchiveManager.FindChildFolder(VoiceArchiveManager.FindChildFolder(folder, "Sound"), "Soundbanks");
+            if (sbf == null) continue;
+            foreach (var src in Directory.EnumerateFiles(sbf).OrderBy(f => f, StringComparer.OrdinalIgnoreCase))
+            {
+                var name = Path.GetFileName(src);
+                if (!SoundIndex.IsSoundbankFile("sound/soundbanks/" + name)) continue;
+                var dst = Path.Combine(targetSoundbanks, name);
+                var dstInfo = new FileInfo(dst);
+                if (dstInfo.Exists || dstInfo.LinkTarget != null) continue;
+                Directory.CreateDirectory(targetSoundbanks);
+                LinkOrThrow(src, dst);
+            }
+        }
+
         Log.Information("Materialized MO2 Data at {Path} ({Count} plugins/archives)", targetDir, desired.Count);
         return targetDir;
     }
@@ -282,13 +395,9 @@ public sealed class ModOrganizerProfile
             }
         }
 
-        var sameVolumeHint = OperatingSystem.IsWindows()
-            ? " Put the Starfield Voice Tool app data folder and the MO2 mods/game files on the same drive so hardlinks work, or enable Windows Developer Mode (or run as administrator) so symlinks work."
-            : " Put the Starfield Voice Tool app data folder and the MO2 mods/game files on the same filesystem so hardlinks work, or make sure symlinks are allowed.";
-
         throw new InvalidOperationException(
-            $"Could not link \"{src}\" to \"{dst}\". Mod Organizer 2 mode needs symlinks or hardlinks and never copies game/mod archives." +
-            sameVolumeHint +
+            $"Could not link \"{src}\" to \"{dst}\". Mod Organizer 2 mode needs symlinks or hardlinks and never copies game/mod archives. " +
+            "Enable Windows Developer Mode or run Starfield Voice Tool as administrator so symlinks can be created." +
             $" Symlink error: {symlinkError.Message}" +
             (hardLinkError != null ? $" Hardlink error: {hardLinkError.Message}" : string.Empty),
             hardLinkError ?? symlinkError);

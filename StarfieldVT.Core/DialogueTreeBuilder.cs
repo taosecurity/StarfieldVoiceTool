@@ -124,6 +124,11 @@ namespace StarfieldVT.Core
             return voiceTypes.Count > 0 ? new Master(esm.FileName, voiceTypes) : null;
         }
 
+        public static bool ShouldLoadUnlistedPlugins(bool mo2PluginsUsed) =>
+            !mo2PluginsUsed
+            && RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            && !File.Exists(GameFingerprint.PluginsTxtPath);
+
         /// <summary>
         /// The enabled plugins of the data folder, opened for reading. The load order is read first, without loading any
         /// plugin, and repaired, because Mutagen fails if any plugin's master isn't loaded before
@@ -133,11 +138,6 @@ namespace StarfieldVT.Core
         /// a Plugins.txt, the other plugins in the Data folder are added after the game's built-in ones, as
         /// the Linux Plugins.txt fallback does.
         /// </summary>
-        public static bool ShouldLoadUnlistedPlugins(bool mo2PluginsUsed) =>
-            !mo2PluginsUsed
-            && RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
-            && !File.Exists(GameFingerprint.PluginsTxtPath);
-
         private static ILoadOrder<IModListing<IStarfieldModGetter>> OpenLoadOrder(string dataFolderPath, string? mo2PluginsTxtPath = null)
         {
             var mo2PluginsUsed = mo2PluginsTxtPath != null && File.Exists(mo2PluginsTxtPath);

@@ -101,15 +101,17 @@ namespace StarfieldVT
         private async Task LoadSoundsIfShown()
         {
             if (!ReferenceEquals(MainTabs.SelectedItem, SoundEffectsTab)) return;
-            if (!SettingsManager.Instance.HasValidGamePath())
-            {
-                SoundEffectsView.ViewModel.StatusText = GamePathHint;
-                return;
-            }
 
             try
             {
-                await SoundEffectsView.ViewModel.EnsureLoadedAsync(StarfieldManager.GetGamePath());
+                if (!SettingsManager.Instance.HasValidGamePath())
+                {
+                    SoundEffectsView.ViewModel.StatusText = GamePathHint;
+                    return;
+                }
+
+                var gamePath = await Task.Run(StarfieldManager.GetGamePath);
+                await SoundEffectsView.ViewModel.EnsureLoadedAsync(gamePath);
             }
             catch (Exception ex)
             {
@@ -195,12 +197,36 @@ namespace StarfieldVT
             ProgressText.Text = "Loading voice lines...";
         }
 
+        /// <summary>
+        /// Cancel any running load before the MO2 merged Data folder is rebuilt, then resolve the
+        /// Data folder on a background thread. The merged folder is ready when this returns.
+        /// </summary>
+        private async Task<string> PrepareDataFolderForLoad()
+        {
+            await VoiceTypeTree.CancelCurrentLoadAsync();
+            return await Task.Run(StarfieldManager.GetGamePathForLoad);
+        }
+
         private async Task ReloadTree(bool bustCache)
         {
             SetLoadingState();
             _mainWindowModel.VoiceLineTableViewModel?.Clear();
-            var dataFolderPath = await Task.Run(StarfieldManager.GetGamePathForLoad);
+            var dataFolderPath = await PrepareDataFolderForLoad();
             await VoiceTypeTree.ReloadAsync(dataFolderPath, bustCache);
+        }
+
+        /// <summary>
+        /// Rebuild the MO2 merged Data folder once on a background thread, then load the voice
+        /// lines and the sound effects list (when its tab is open).
+        /// </summary>
+        private async Task ReloadTreeAndSounds(bool bustCache)
+        {
+            SetLoadingState();
+            _mainWindowModel.VoiceLineTableViewModel?.Clear();
+            var dataFolderPath = await PrepareDataFolderForLoad();
+            var sounds = ReloadSounds();
+            await VoiceTypeTree.ReloadAsync(dataFolderPath, bustCache);
+            await sounds;
         }
 
         private async Task<bool> EnsureGamePathConfigured()
@@ -277,18 +303,17 @@ namespace StarfieldVT
 
         private async void DeleteCache_Click(object sender, RoutedEventArgs e)
         {
-            if (!SettingsManager.Instance.HasValidGamePath())
-            {
-                ProgressText.Text = GamePathHint;
-                return;
-            }
-
             try
             {
-                // both at once: the sounds take seconds, the voice lines can take a minute
-                var sounds = ReloadSounds();
-                await ReloadTree(bustCache: true);
-                await sounds;
+                if (!SettingsManager.Instance.HasValidGamePath())
+                {
+                    ProgressText.Text = GamePathHint;
+                    return;
+                }
+
+                // both at once after the merged Data folder is ready: the sounds take seconds,
+                // the voice lines can take a minute
+                await ReloadTreeAndSounds(bustCache: true);
             }
             catch (Exception ex)
             {
@@ -326,10 +351,11 @@ namespace StarfieldVT
             var settings = SettingsManager.Instance;
             settings.IncludeAllModVoices = !settings.IncludeAllModVoices;
             IncludeAllModVoicesMenuItem.IsChecked = settings.IncludeAllModVoices;
-            if (!settings.HasValidGamePath()) return;
 
             try
             {
+                if (!settings.HasValidGamePath()) return;
+
                 // the option is part of the cache fingerprint, so this rebuilds the tree
                 await ReloadTree(bustCache: false);
             }
@@ -347,9 +373,7 @@ namespace StarfieldVT
                 // the cache fingerprint includes the data folder, so a new path rebuilds automatically
                 if (await PromptForGamePath())
                 {
-                    var sounds = ReloadSounds();
-                    await ReloadTree(bustCache: false);
-                    await sounds;
+                    await ReloadTreeAndSounds(bustCache: false);
                 }
             }
             catch (Exception ex)

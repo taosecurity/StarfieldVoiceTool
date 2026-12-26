@@ -33,6 +33,34 @@ public partial class VoiceTypeTree : UserControl
     }
 
     /// <summary>
+    /// Cancel any load in progress and wait for it to stop, so the caller can safely rebuild the
+    /// merged Data folder before starting the next load.
+    /// </summary>
+    public async Task CancelCurrentLoadAsync()
+    {
+        await _reloadLock.WaitAsync();
+        try
+        {
+            await CancelCurrentLoadCore();
+        }
+        finally
+        {
+            _reloadLock.Release();
+        }
+    }
+
+    private async Task CancelCurrentLoadCore()
+    {
+        var previous = VoiceTypeTreeViewModel;
+        if (previous != null)
+        {
+            previous.ProgressChanged -= VoiceTypeTreeViewModelOnProgressChanged;
+            previous.Cancel();
+            await previous.LoadTask;
+        }
+    }
+
+    /// <summary>
     /// Load the voice type tree for a data folder. Any load already in progress is cancelled and
     /// awaited first, so two builds never write to the cache and search index at once.
     /// </summary>
@@ -41,13 +69,7 @@ public partial class VoiceTypeTree : UserControl
         await _reloadLock.WaitAsync();
         try
         {
-            var previous = VoiceTypeTreeViewModel;
-            if (previous != null)
-            {
-                previous.ProgressChanged -= VoiceTypeTreeViewModelOnProgressChanged;
-                previous.Cancel();
-                await previous.LoadTask;
-            }
+            await CancelCurrentLoadCore();
 
             VoiceArchiveManager.ResetShared();
 

@@ -64,20 +64,25 @@ public partial class GamePathDialog : Window
     private void Ok_Click(object? sender, RoutedEventArgs e)
     {
         var typed = PathBox.Text ?? string.Empty;
-        string? dataPath;
+        string? dataPath = null;
+        string? error = null;
         try
         {
             dataPath = SettingsManager.NormalizeDataFolder(typed);
         }
+        catch (InvalidOperationException ex)
+        {
+            Log.Warning(ex, "Could not use {Path}", typed);
+            error = ex.Message;
+        }
         catch (Exception ex) when (ex is UnauthorizedAccessException or IOException or ArgumentException)
         {
             Log.Warning(ex, "Could not check {Path}", typed);
-            dataPath = null;
         }
 
         if (dataPath == null)
         {
-            ShowMessage($"No Starfield.esm or Mod Organizer 2 profile (ModOrganizer.ini / modlist.txt) found in \"{SettingsManager.CleanUpTypedPath(typed)}\" or its Data folder. " +
+            ShowMessage(error ?? $"No Starfield.esm or Mod Organizer 2 profile (ModOrganizer.ini / modlist.txt) found in \"{SettingsManager.CleanUpTypedPath(typed)}\" or its Data folder. " +
                         "Check the path, and that this account can read it.");
             return;
         }

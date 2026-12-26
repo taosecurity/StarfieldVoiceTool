@@ -1,3 +1,5 @@
+using System.Text;
+
 using StarfieldVT.Core;
 
 namespace StarfieldVT.Core.Tests;
@@ -17,8 +19,24 @@ public class ModOrganizerProfileTests
     }
 
     [Fact]
+    public void TryResolve_ReturnsNull_ForDataFolderWithModOrganizerIni()
+    {
+        using var dir = new TempDir();
+        var data = Path.Combine(dir.Path, "Data");
+        Directory.CreateDirectory(data);
+        File.WriteAllText(Path.Combine(data, "Starfield.esm"), "");
+        File.WriteAllText(Path.Combine(data, "ModOrganizer.ini"),
+            "[General]\nselected_profile=@ByteArray(Default)\n");
+        File.WriteAllText(Path.Combine(data, "modlist.txt"), "+ModA\n");
+
+        Assert.Null(ModOrganizerProfile.TryResolve(data));
+        Assert.False(ModOrganizerProfile.IsModOrganizerPath(data));
+    }
+
+    [Fact]
     public void TryResolve_ResolvesProfileDirectory()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
 
@@ -46,6 +64,7 @@ public class ModOrganizerProfileTests
     [Fact]
     public void TryResolve_ResolvesInstanceRootAndSelectsProfile()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
 
@@ -58,6 +77,7 @@ public class ModOrganizerProfileTests
     [Fact]
     public void MaterializeMergedDataFolder_LinksPluginsAndArchivesWithoutCopy()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
         var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
@@ -88,6 +108,7 @@ public class ModOrganizerProfileTests
     [Fact]
     public void TryResolve_UsesBaseDirectoryForDefaultFolders()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var instanceRoot = Path.Combine(root.Path, "MO2");
         var baseDir = Path.Combine(root.Path, "PortableBase");
@@ -129,6 +150,7 @@ base_directory=@ByteArray({Escape(baseDir)})
     [Fact]
     public void Rematerialize_PicksUpNewlyEnabledMod()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path, enabledMods: ["ModA"]);
 
@@ -153,6 +175,7 @@ base_directory=@ByteArray({Escape(baseDir)})
     [Fact]
     public void Compute_UsesPassedMo2Profile_NotSavedSettingsPath()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
         var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
@@ -265,6 +288,7 @@ overwrite_directory=@ByteArray({Escape(overwriteDir)})
     [Fact]
     public void TryResolve_UsesBaseDirPlaceholderForConfiguredDirectories()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var instanceRoot = Path.Combine(root.Path, "MO2");
         var baseDir = Path.Combine(root.Path, "PortableBase");
@@ -318,28 +342,31 @@ overwrite_directory=%BASE_DIR%/overwrite
     [Fact]
     public void ResolvePath_DoesNotRematerialize_WhenCached()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path, enabledMods: ["ModA"]);
+        using var appData = new TempDir();
 
-        var first = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true);
+        var first = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true, appDataFolder: appData.Path);
         Assert.True(File.Exists(Path.Combine(first.DataPath, "ModA.esm")));
         Assert.False(File.Exists(Path.Combine(first.DataPath, "ModB.esp")));
 
         // Change MO2 profile on disk but do not rematerialize (simulates Sound Effects / playback).
         File.WriteAllLines(Path.Combine(layout.ProfileDir, "modlist.txt"), ["+ModA", "+ModB", "-DisabledMod"]);
 
-        var cached = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: false);
+        var cached = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: false, appDataFolder: appData.Path);
         Assert.Equal(first.DataPath, cached.DataPath);
         Assert.False(File.Exists(Path.Combine(cached.DataPath, "ModB.esp")));
 
         // A load rematerializes and picks up the change.
-        var reloaded = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true);
+        var reloaded = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true, appDataFolder: appData.Path);
         Assert.True(File.Exists(Path.Combine(reloaded.DataPath, "ModB.esp")));
     }
 
     [Fact]
     public void MaterializeMergedDataFolder_LinksLooseStrings_AndFingerprintChanges()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
         var modAStrings = Path.Combine(layout.ModsDir, "ModA", "Strings");
@@ -367,6 +394,7 @@ overwrite_directory=%BASE_DIR%/overwrite
     [Fact]
     public void Compute_Mo2LooseVoiceFileChangesFingerprint_WhenIncludeModVoices()
     {
+        if (!OperatingSystem.IsWindows()) return;
         using var root = new TempDir();
         var layout = CreateMo2Layout(root.Path);
         var voiceDir = Path.Combine(layout.ModsDir, "ModA", "Sound", "Voice", "moda.esp", "npc");
@@ -384,6 +412,178 @@ overwrite_directory=%BASE_DIR%/overwrite
 
         Assert.NotEqual(off, on1);
         Assert.NotEqual(on1, on2);
+    }
+
+    [Fact]
+    public void ResolvePath_UsesDistinctMergedFoldersPerProfile()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path, enabledMods: ["ModA"]);
+        var secondProfile = Path.Combine(layout.InstanceRoot, "profiles", "Second");
+        Directory.CreateDirectory(secondProfile);
+        File.WriteAllLines(Path.Combine(secondProfile, "modlist.txt"), ["+ModB"]);
+        File.WriteAllLines(Path.Combine(secondProfile, "plugins.txt"), ["*Starfield.esm", "*ModB.esp"]);
+
+        using var appData = new TempDir();
+        var first = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true, appDataFolder: appData.Path);
+        var second = StarfieldManager.ResolvePath(secondProfile, rematerialize: true, appDataFolder: appData.Path);
+
+        Assert.NotEqual(first.DataPath, second.DataPath);
+        Assert.Equal(appData.Path, Path.GetDirectoryName(first.DataPath));
+        Assert.Equal(appData.Path, Path.GetDirectoryName(second.DataPath));
+        Assert.StartsWith("mo2_merged_data_", Path.GetFileName(first.DataPath));
+        Assert.StartsWith("mo2_merged_data_", Path.GetFileName(second.DataPath));
+        Assert.NotEqual("mo2_merged_data", Path.GetFileName(first.DataPath));
+        Assert.True(File.Exists(Path.Combine(first.DataPath, "ModA.esm")));
+        Assert.False(File.Exists(Path.Combine(first.DataPath, "ModB.esp")));
+        Assert.True(File.Exists(Path.Combine(second.DataPath, "ModB.esp")));
+        Assert.False(File.Exists(Path.Combine(second.DataPath, "ModA.esm")));
+    }
+
+    [Fact]
+    public void MaterializeMergedDataFolder_LinksLooseSoundbanksInPriorityOrder_AndFingerprintChanges()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+
+        var modASoundbanks = Path.Combine(layout.ModsDir, "ModA", "Sound", "Soundbanks");
+        var modBSoundbanks = Path.Combine(layout.ModsDir, "ModB", "Sound", "Soundbanks");
+        var gameSoundbanks = Path.Combine(layout.GameDataDir, "Sound", "Soundbanks");
+        Directory.CreateDirectory(modASoundbanks);
+        Directory.CreateDirectory(modBSoundbanks);
+        Directory.CreateDirectory(gameSoundbanks);
+        File.WriteAllText(Path.Combine(modASoundbanks, "moda.bnk"), "moda");
+        File.WriteAllText(Path.Combine(modASoundbanks, "shared.bnk"), "moda-shared");
+        File.WriteAllText(Path.Combine(modBSoundbanks, "modb.wem"), "modb");
+        File.WriteAllText(Path.Combine(modBSoundbanks, "shared.bnk"), "modb-shared");
+        File.WriteAllText(Path.Combine(gameSoundbanks, "base.bnk"), "base");
+
+        var profile = ModOrganizerProfile.TryResolve(layout.ProfileDir);
+        Assert.NotNull(profile);
+
+        using var target = new TempDir();
+        var merged = Path.Combine(target.Path, "merged");
+        profile!.MaterializeMergedDataFolder(merged);
+
+        var mergedSoundbanks = Path.Combine(merged, "Sound", "Soundbanks");
+        Assert.True(File.Exists(Path.Combine(mergedSoundbanks, "moda.bnk")));
+        Assert.True(File.Exists(Path.Combine(mergedSoundbanks, "modb.wem")));
+        Assert.True(File.Exists(Path.Combine(mergedSoundbanks, "base.bnk")));
+        AssertLinkedToSource(Path.Combine(modASoundbanks, "moda.bnk"), Path.Combine(mergedSoundbanks, "moda.bnk"));
+        AssertLinkedToSource(Path.Combine(modBSoundbanks, "modb.wem"), Path.Combine(mergedSoundbanks, "modb.wem"));
+        AssertLinkedToSource(Path.Combine(gameSoundbanks, "base.bnk"), Path.Combine(mergedSoundbanks, "base.bnk"));
+        // ModA is earlier in modlist order than ModB, so its shared.bnk wins.
+        AssertLinkedToSource(Path.Combine(modASoundbanks, "shared.bnk"), Path.Combine(mergedSoundbanks, "shared.bnk"));
+
+        var hash1 = GameFingerprint.Compute(merged, includeAllModVoices: false, mo2Profile: profile);
+        File.WriteAllText(Path.Combine(modASoundbanks, "moda.bnk"), "moda-changed");
+        var hash2 = GameFingerprint.Compute(merged, includeAllModVoices: false, mo2Profile: profile);
+        Assert.NotEqual(hash1, hash2);
+    }
+
+    [Fact]
+    public void TryResolve_DecodesByteArrayUtf8Escapes()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var instanceRoot = Path.Combine(root.Path, "MO2");
+        var profilesDir = Path.Combine(instanceRoot, "profiles");
+        var profileName = "Français";
+        var profileDir = Path.Combine(profilesDir, profileName);
+        var modsDir = Path.Combine(instanceRoot, "mods");
+        var overwriteDir = Path.Combine(instanceRoot, "overwrite");
+        var gameDir = Path.Combine(root.Path, "Jeu Français");
+        var gameDataDir = Path.Combine(gameDir, "Data");
+
+        Directory.CreateDirectory(profileDir);
+        Directory.CreateDirectory(modsDir);
+        Directory.CreateDirectory(overwriteDir);
+        Directory.CreateDirectory(gameDataDir);
+        File.WriteAllText(Path.Combine(gameDataDir, "Starfield.esm"), "base");
+        File.WriteAllLines(Path.Combine(profileDir, "modlist.txt"), []);
+        File.WriteAllLines(Path.Combine(profileDir, "plugins.txt"), ["*Starfield.esm"]);
+
+        var ini = $"""
+[General]
+gamePath={ByteArray(gameDir)}
+selected_profile={ByteArray(profileName)}
+""";
+        File.WriteAllText(Path.Combine(instanceRoot, "ModOrganizer.ini"), ini);
+
+        var profile = ModOrganizerProfile.TryResolve(instanceRoot);
+
+        Assert.NotNull(profile);
+        Assert.Equal(profileDir, profile!.ProfileDir);
+        Assert.Equal(gameDataDir, profile.BaseGameDataPath);
+    }
+
+    [Fact]
+    public void TryResolve_ThrowsWhenSelectedProfileMissing()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        var iniPath = Path.Combine(layout.InstanceRoot, "ModOrganizer.ini");
+        var ini = File.ReadAllText(iniPath)
+            .Replace("selected_profile=@ByteArray(Default)", "");
+        File.WriteAllText(iniPath, ini);
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModOrganizerProfile.TryResolve(layout.InstanceRoot));
+        Assert.Contains("selected_profile", ex.Message);
+    }
+
+    [Fact]
+    public void TryResolve_ThrowsWhenProfileInstanceLacksModOrganizerIni()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        File.Delete(Path.Combine(layout.InstanceRoot, "ModOrganizer.ini"));
+
+        var ex = Assert.Throws<InvalidOperationException>(() => ModOrganizerProfile.TryResolve(layout.ProfileDir));
+        Assert.Contains("ModOrganizer.ini", ex.Message);
+    }
+
+    [Fact]
+    public void ResolvePath_DeletesMergedFolders_WhenSwitchingToPlainDataFolder()
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        using var root = new TempDir();
+        var layout = CreateMo2Layout(root.Path);
+        using var appData = new TempDir();
+        var stale = Path.Combine(appData.Path, "mo2_merged_data_old");
+        Directory.CreateDirectory(stale);
+
+        var mo2 = StarfieldManager.ResolvePath(layout.ProfileDir, rematerialize: true, appDataFolder: appData.Path);
+        Assert.True(Directory.Exists(mo2.DataPath));
+        Assert.True(Directory.Exists(stale));
+
+        var plainData = Path.Combine(root.Path, "PlainData");
+        Directory.CreateDirectory(plainData);
+        File.WriteAllText(Path.Combine(plainData, "Starfield.esm"), "base");
+
+        var plain = StarfieldManager.ResolvePath(plainData, rematerialize: true, appDataFolder: appData.Path);
+
+        Assert.Equal(plainData, plain.DataPath);
+        Assert.Null(plain.Mo2Profile);
+        Assert.False(Directory.Exists(mo2.DataPath));
+        Assert.False(Directory.Exists(stale));
+        Assert.Empty(Directory.GetDirectories(appData.Path, "mo2_merged_data*"));
+    }
+
+    private static string ByteArray(string value)
+    {
+        var sb = new StringBuilder("@ByteArray(");
+        foreach (var b in Encoding.UTF8.GetBytes(value))
+        {
+            if (b == (byte)'\\') sb.Append("\\\\");
+            else if (b >= 0x20 && b < 0x7f) sb.Append((char)b);
+            else sb.Append($"\\x{b:x2}");
+        }
+        sb.Append(')');
+        return sb.ToString();
     }
 
     private sealed record Mo2Layout(
