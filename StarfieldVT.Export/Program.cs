@@ -131,14 +131,16 @@ public static class Program
 
     private static int Run(ExportOptions options, CancellationToken cancel)
     {
-        var dataPath = FindGame(options);
-        if (dataPath == null) return ExportOptions.ExitNoGame;
-        Log.Debug("Starfield Data folder {DataPath}", dataPath);
+        var sourcePath = FindGame(options);
+        if (sourcePath == null) return ExportOptions.ExitNoGame;
+        var resolved = StarfieldManager.ResolvePath(sourcePath, rematerialize: true);
+        var dataPath = resolved.DataPath;
+        Log.Debug("Starfield Data folder {DataPath} (source {SourcePath})", dataPath, sourcePath);
 
         return options.Kind == ExportKind.Sounds
             ? Export(options, SoundItems(options, dataPath, out var findSound), ExportLayout.SoundColumns,
                 (sound, path) => AudioConverter.ConvertWemToWav(findSound(sound), path), cancel)
-            : Export(options, VoiceItems(options, dataPath, cancel, out var findVoice), ExportLayout.VoiceColumns,
+            : Export(options, VoiceItems(options, dataPath, resolved.Mo2PluginsTxtPath, resolved.Mo2Profile, cancel, out var findVoice), ExportLayout.VoiceColumns,
                 (line, path) => AudioConverter.ConvertWemToWav(findVoice(line), path), cancel);
     }
 
@@ -195,7 +197,7 @@ public static class Program
         return ExportLayout.ForSounds(sounds.Where(s => SoundCatalog.Matches(s, terms)), !options.Flat);
     }
 
-    private static List<ExportItem<VoiceLine>>? VoiceItems(ExportOptions options, string dataPath, CancellationToken cancel,
+    private static List<ExportItem<VoiceLine>>? VoiceItems(ExportOptions options, string dataPath, string? mo2PluginsTxtPath, ModOrganizerProfile? mo2Profile, CancellationToken cancel,
         out Func<VoiceLine, byte[]> find)
     {
         var includeAllModVoices = SettingsManager.Instance.IncludeAllModVoices;
@@ -204,7 +206,7 @@ public static class Program
                         ?? throw new FileNotFoundException(
                             $"Could not find {line.Filename} in the voice archives for {line.ModName}")).GetBytes();
 
-        var tree = LoadVoiceTree(dataPath, includeAllModVoices, !string.IsNullOrWhiteSpace(options.Search), cancel);
+        var tree = LoadVoiceTree(dataPath, includeAllModVoices, mo2PluginsTxtPath, mo2Profile, !string.IsNullOrWhiteSpace(options.Search), cancel);
         var voiceTypes = tree.SelectMany(m => m.VoiceTypes).ToList();
 
         string? plugin = null;
@@ -255,9 +257,9 @@ public static class Program
     /// it saves the cache and the search index too). The search index is shared with the window, so a
     /// run that needs it stops when the window is open, and an empty index is filled from the cache.
     /// </summary>
-    private static List<Master> LoadVoiceTree(string dataPath, bool includeAllModVoices, bool search, CancellationToken cancel)
+    private static List<Master> LoadVoiceTree(string dataPath, bool includeAllModVoices, string? mo2PluginsTxtPath, ModOrganizerProfile? mo2Profile, bool search, CancellationToken cancel)
     {
-        var fingerprint = GameFingerprint.Compute(dataPath, includeAllModVoices);
+        var fingerprint = GameFingerprint.Compute(dataPath, includeAllModVoices, mo2Profile);
         var cacheManager = new VoiceLineTreeCacheManager();
         var cached = cacheManager.TryToLoadCache(fingerprint);
         var windowRunning = WindowRunning();
@@ -273,7 +275,7 @@ public static class Program
                 Log.Information("Reading the plugins' voice lines (about 30 seconds; the window does the same on its first start)...");
                 // the cache goes first: a cancelled build then can't leave a valid cache over an empty index
                 cacheManager.BeginRebuild(() => LuceneManager.Instance().DeleteIndex());
-                return new DialogueTreeBuilder().BuildTree(dataPath, fingerprint, includeAllModVoices, new LogProgress(), cancel);
+                return new DialogueTreeBuilder().BuildTree(dataPath, fingerprint, includeAllModVoices, new LogProgress(), cancel, mo2PluginsTxtPath);
             case VoiceIndexAction.Refill:
                 Log.Warning("The voice line search index is empty; filling it from the cache before searching");
                 var index = LuceneManager.Instance();

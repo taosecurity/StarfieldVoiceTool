@@ -58,7 +58,8 @@ public class VoiceTypeTreeViewModel
                 }
 
                 var includeAllModVoices = SettingsManager.Instance.IncludeAllModVoices;
-                var fingerprint = GameFingerprint.Compute(dataFolderPath, includeAllModVoices);
+                var resolved = StarfieldManager.ResolveGamePath();
+                var fingerprint = GameFingerprint.Compute(dataFolderPath, includeAllModVoices, resolved.Mo2Profile);
                 var treeCache = cacheManager.TryToLoadCache(fingerprint);
                 if (treeCache != null)
                 {
@@ -68,7 +69,7 @@ public class VoiceTypeTreeViewModel
                 // the cache goes first: a cancelled build then can't leave a valid cache over an empty index
                 cacheManager.BeginRebuild(() => LuceneManager.Instance().DeleteIndex());
                 return new DialogueTreeBuilder().BuildTree(dataFolderPath, fingerprint, includeAllModVoices, progress,
-                    cancellationToken);
+                    cancellationToken, resolved.Mo2PluginsTxtPath);
             }, cancellationToken);
 
             _searchableMasters = tree;
